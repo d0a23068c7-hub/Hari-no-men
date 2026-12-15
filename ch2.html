@@ -1,0 +1,3187 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}  /* 導入のあいだ、文のとなりにつまみを出しておく。
+     体験に入るとき、本物のつまみの位置まで飛んでいく。 */
+  #gknob{
+    position:fixed;z-index:22;transform:translate(-50%,-50%);
+    display:flex;flex-direction:column;align-items:center;gap:11px;
+    opacity:0;pointer-events:none;transition:opacity .9s ease;
+  }
+  #gknob.on{opacity:1}
+  #gknob .kb{
+    min-width:104px;height:54px;padding:0 16px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:linear-gradient(118deg,rgba(255,255,255,.055) 0%,rgba(255,255,255,.015) 44%,rgba(255,255,255,.042) 100%);
+    border:1px solid rgba(200,225,245,.3);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 10px 28px rgba(0,0,0,.42);
+    animation:gkp 2.8s ease-in-out infinite;
+  }
+  #gknob .kb i{display:block;width:15px;height:1px;background:rgba(230,242,252,.85);margin:3px 0}
+  #gknob .kl{
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:.62rem;letter-spacing:.3em;text-indent:.3em;color:rgba(214,234,250,.82);
+    white-space:nowrap;
+  }
+  @keyframes gkp{0%,100%{opacity:.55}50%{opacity:1}}
+  /* 下の進み具合と、ガラス脇の小さな文は出さない（結果は解説で読む） */
+  .meter{display:none !important}
+  .pin{display:none !important}
+  /* 左の情報を、上の指示文のほうへ寄せる */
+  .gauge{top:40%}
+
+  /* 操作ボタン（つぎへ とは離して、画面下の中央に） */
+  .ops{
+    position:absolute;left:50%;transform:translateX(-50%);
+    bottom:calc(env(safe-area-inset-bottom,0px) + 11vh);
+    display:flex;flex-direction:row;gap:14px;align-items:center;
+    opacity:0;pointer-events:none;transition:opacity .9s ease;
+  }
+  .tools.on + .ops{opacity:1;pointer-events:auto}
+</style></head><body>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>光を操る ／ 玻璃の面</title>
+<style>
+  :root{
+    box-sizing:border-box;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+    --fg:#e9f1f8;
+    --dim2:#8498ab;
+    --accent:#8fd0f2;
+    --ember:#ffe3a8;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#04060a}
+  body{
+    color:var(--fg);
+    font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  #view{position:fixed;inset:0;z-index:0}
+  canvas{display:block}
+
+  #narr{
+    position:fixed;inset:0;z-index:20;
+    display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+    background:linear-gradient(100deg,rgba(4,6,10,.97) 0%,rgba(4,6,10,.9) 52%,rgba(4,6,10,.72) 100%);
+    opacity:0;pointer-events:none;
+    transition:opacity 1.5s ease;
+    padding:10vh 8vw 10vh 9vw;text-align:left;
+  }
+  #narr > *{ width:min(780px,80vw); }
+  #narr.on{opacity:1;pointer-events:auto}
+  .narr-k{
+    font-size:.5rem;letter-spacing:.46em;color:var(--accent);
+    font-family:"Helvetica Neue",Arial,sans-serif;margin-bottom:2.6em;
+    opacity:0;transition:opacity 1.4s ease;
+  }
+  .narr-k.vis{opacity:1}
+  .narr-line{
+    font-size:1.14rem;line-height:2.4;letter-spacing:.12em;
+    color:rgba(234,243,250,.92);
+    opacity:0;transform:translateY(14px);
+    transition:opacity 1.4s ease,transform 1.4s cubic-bezier(.2,.7,.3,1);
+    margin-bottom:.42em;
+  }
+  .narr-line.vis{opacity:1;transform:translateY(0)}
+  .narr-line.big{font-size:1.82rem;letter-spacing:.28em;line-height:2;margin-bottom:.8em}
+  .narr-line.sm{font-size:.92rem;color:rgba(190,214,232,.78);margin-top:1.5em;line-height:2.2}
+  .narr-foot{ margin-top:4.4em; }
+  .narr-go{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:240px;min-height:66px;
+    font-size:.84rem;letter-spacing:.34em;text-indent:.38em;
+    color:rgba(226,244,255,.94);
+    font-family:inherit;cursor:pointer;
+    padding:0 2.4em;
+    position:relative;overflow:hidden;
+    background:linear-gradient(118deg,rgba(186,223,249,.05) 0%,rgba(140,195,235,.012) 44%,rgba(186,223,249,.038) 100%);
+    border:1px solid rgba(168,212,243,.13);
+    box-shadow:
+      inset 0 1px 0 rgba(226,246,255,.26),
+      inset 1px 0 0 rgba(198,231,252,.10),
+      inset -1px 0 0 rgba(198,231,252,.10),
+      inset 0 -1px 0 rgba(150,196,232,.07),
+      0 10px 30px rgba(0,0,0,.30);
+    opacity:0;transition:opacity 1.3s ease,border-color .5s ease,box-shadow .5s ease;
+  }
+  .narr-go::before{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(118deg,transparent 28%,rgba(205,236,255,.05) 45%,rgba(205,236,255,.075) 50%,transparent 68%);
+  }
+  .narr-go::after{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(118deg,transparent 40%,rgba(216,243,255,.22) 50%,transparent 60%);
+    transform:translateX(-125%);transition:transform 1.1s ease;
+  }
+  .narr-go:hover::after{transform:translateX(125%)}
+  .narr-go.vis{opacity:1}
+  .narr-go:hover{border-color:rgba(190,230,255,.28);box-shadow:inset 0 1px 0 rgba(236,251,255,.40),inset 1px 0 0 rgba(210,240,255,.16),inset -1px 0 0 rgba(210,240,255,.16),inset 0 -1px 0 rgba(160,206,240,.10),0 12px 34px rgba(0,0,0,.34)}
+  .narr-go:active{box-shadow:inset 0 1px 0 rgba(236,251,255,.5),0 4px 14px rgba(0,0,0,.4)}
+  .narr-go span{display:inline-block;margin-left:1.1em;animation:nudge 2.4s ease-in-out infinite}
+  @keyframes nudge{0%,100%{transform:translateX(0);opacity:.5}50%{transform:translateX(6px);opacity:1}}
+
+  .hud{position:fixed;inset:0;z-index:10;pointer-events:none}
+  .tag{
+    position:absolute;
+    top:calc(env(safe-area-inset-top,0px) + 5.0vh);
+    left:7vw;text-align:left;
+    opacity:0;transition:opacity 1.2s ease;
+  }
+  .tag.on{opacity:1}
+  .tag .t{font-size:1.06rem;letter-spacing:.3em;font-weight:300;text-shadow:0 2px 28px rgba(0,0,0,.9)}
+
+  .guide{
+    position:absolute;
+    top:calc(env(safe-area-inset-top,0px) + 14.6vh);
+    left:7vw;
+    font-size:1.0rem;letter-spacing:.14em;
+    color:rgba(206,228,244,.90);
+    text-shadow:0 2px 20px rgba(0,0,0,.95);
+    opacity:0;transition:opacity .9s ease;
+    text-align:left;width:min(400px,30vw);line-height:2.0;
+    border-left:2px solid rgba(143,208,242,.55);padding-left:14px;
+  }
+  .guide.on{opacity:1}
+  @keyframes breathe{0%,100%{opacity:.46}50%{opacity:.95}}
+
+  .meter{
+    position:absolute;
+    bottom:calc(env(safe-area-inset-bottom,0px) + 9.4vh);
+    left:50%;transform:translateX(-50%);
+    width:min(320px,62vw);opacity:0;transition:opacity .7s ease;
+  }
+  .meter.on{opacity:1}
+  .mbar{width:100%;height:2px;background:rgba(255,255,255,.1);position:relative}
+  .mfill{
+    position:absolute;left:0;top:0;height:100%;width:0%;
+    background:linear-gradient(90deg,rgba(110,165,205,.45),rgba(234,248,255,.98));
+    transition:width .14s linear;
+  }
+  .mfill::after{
+    content:'';position:absolute;right:0;top:-2px;width:2px;height:5px;
+    background:rgba(240,252,255,.95);box-shadow:0 0 8px rgba(190,230,255,.9);
+  }
+  .mfill.hot{background:linear-gradient(90deg,rgba(130,110,200,.5),rgba(226,206,255,.98))}
+  .mlbl{
+    display:flex;justify-content:space-between;margin-top:.9em;
+    font-size:.58rem;letter-spacing:.22em;color:rgba(150,176,198,.82);
+    font-family:"Helvetica Neue",Arial,sans-serif;
+  }
+
+  .gauge{
+    position:absolute;
+    left:7vw;top:50%;transform:translateY(-50%);
+    font-family:"Helvetica Neue",Arial,sans-serif;
+    opacity:0;transition:opacity 1s ease;text-align:left;
+  }
+  .gauge.on{opacity:1}
+  .gauge .row{margin-bottom:1.9em}
+  .gauge .k{font-size:.58rem;letter-spacing:.26em;color:rgba(150,176,198,.88);margin-bottom:.75em}
+  .gauge .v{font-size:1.78rem;letter-spacing:.04em;color:rgba(222,240,252,.92);font-weight:200}
+  .gauge .v small{font-size:.66rem;letter-spacing:.14em;margin-left:.45em;color:rgba(150,180,205,.8)}
+  .gauge .row.warn .v{color:var(--ember)}
+  .gauge .note{
+    display:none;
+    font-size:.56rem;letter-spacing:.1em;color:rgba(136,164,188,.82);
+    line-height:1.9;max-width:140px;margin-top:2.4em;
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+  }
+
+  /* 角度スケール（右端） */
+  /* 任意で先へ進むためのボタン */
+  .tools{
+    position:absolute;left:7vw;
+    bottom:calc(env(safe-area-inset-bottom,0px) + 11vh);
+    display:flex;flex-direction:column;gap:12px;align-items:flex-start;
+    opacity:0;pointer-events:none;transition:opacity .9s ease;
+  }
+  .tools.on{opacity:1;pointer-events:auto}
+  .tool{
+    font-family:inherit;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:172px;height:58px;padding:0 1.5em;
+    font-size:.78rem;letter-spacing:.26em;text-indent:.26em;
+    color:rgba(226,244,255,.9);
+    position:relative;overflow:hidden;
+    background:linear-gradient(118deg,rgba(186,223,249,.05) 0%,rgba(140,195,235,.012) 44%,rgba(186,223,249,.038) 100%);
+    border:1px solid rgba(190,230,255,.3);
+    box-shadow:inset 0 1px 0 rgba(236,251,255,.38),0 10px 30px rgba(0,0,0,.34);
+    transition:border-color .35s ease,box-shadow .35s ease;
+  }
+  .tool::before{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(118deg,transparent 28%,rgba(205,236,255,.05) 45%,rgba(205,236,255,.075) 50%,transparent 68%);
+  }
+  .tool:hover{border-color:rgba(214,242,255,.55)}
+
+  /* 厚さのつまみ（「形になる」の温度つまみと同じ作り） */
+  .thit{
+    position:absolute;left:-26px;top:-16px;width:112px;bottom:-16px;
+    pointer-events:none;touch-action:none;
+  }
+  .tscale.live .thit{pointer-events:auto;cursor:pointer}
+  .tknob{
+    position:absolute;bottom:0;left:0;
+    transform:translate(-14px,50%);
+    min-width:104px;height:54px;padding:0 12px 0 16px;
+    display:flex;align-items:center;justify-content:flex-start;gap:10px;
+    background:linear-gradient(118deg,rgba(186,223,249,.06) 0%,rgba(140,195,235,.015) 44%,rgba(186,223,249,.045) 100%);
+    border:1px solid rgba(168,212,243,.18);
+    box-shadow:inset 0 1px 0 rgba(226,246,255,.3),0 10px 28px rgba(0,0,0,.42);
+    pointer-events:none;touch-action:none;
+    transition:border-color .4s ease,box-shadow .4s ease,opacity .6s ease;
+  }
+  .tscale.live .tknob{pointer-events:auto;cursor:grab}
+  .tscale.live .tknob:hover,.tknob.grab{
+    border-color:rgba(190,230,255,.45);
+    box-shadow:inset 0 1px 0 rgba(236,251,255,.5),0 12px 34px rgba(0,0,0,.5);
+  }
+  .tknob.grab{cursor:grabbing}
+  .tscale:not(.live) .tknob{display:none}
+  .tgrip{flex:none;width:13px;height:13px;position:relative;opacity:.75}
+  .tgrip i{position:absolute;left:0;width:13px;height:1px;background:rgba(200,232,252,.9)}
+  .tgrip i:nth-child(1){top:2px}
+  .tgrip i:nth-child(2){top:6px}
+  .tgrip i:nth-child(3){top:10px}
+  .tknob b{
+    font-family:"Helvetica Neue",Arial,sans-serif;font-weight:200;
+    font-size:1.1rem;letter-spacing:.04em;color:rgba(228,244,255,.95);
+  }
+  .tknob b small{font-size:.6rem;letter-spacing:.1em;margin-left:.3em;opacity:.7}
+  .tknob::before{
+    content:'';position:absolute;right:100%;top:50%;
+    width:14px;height:1px;background:rgba(200,232,252,.95);
+    box-shadow:0 0 9px rgba(150,205,240,.8);
+  }
+
+  .tscale{
+    position:absolute;
+    right:8vw;top:50%;transform:translateY(-50%);
+    height:58vh;width:1px;background:rgba(255,255,255,.12);
+    opacity:0;transition:opacity 1.1s ease;
+  }
+  .tscale.on{opacity:1}
+  .tfill{
+    position:absolute;left:0;bottom:0;width:1px;
+    background:linear-gradient(0deg,rgba(70,120,170,.8),rgba(200,232,255,.95));
+    height:0%;
+  }
+  .tmark{
+    position:absolute;right:0;transform:translateY(50%);
+    display:flex;align-items:center;justify-content:flex-end;
+    width:160px;gap:9px;
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+  }
+  .tmark i{display:block;width:7px;height:1px;background:rgba(255,255,255,.26);flex:none;order:2}
+  .tmark b{
+    order:1;font-weight:400;font-size:.58rem;letter-spacing:.12em;
+    color:rgba(130,158,182,.72);white-space:nowrap;text-align:right;flex:1;
+    transition:color .5s ease;
+  }
+  .tmark.hit b{color:rgba(198,232,255,.98)}
+  .tmark.hit i{background:rgba(198,232,255,.9)}
+  .tnow{
+    position:absolute;left:0;transform:translateY(50%);
+    display:flex;align-items:center;gap:8px;
+    font-family:"Helvetica Neue",Arial,sans-serif;white-space:nowrap;
+  }
+  .tnow i{display:block;width:11px;height:1px;background:rgba(224,243,255,.95);box-shadow:0 0 9px rgba(170,220,255,.8)}
+  .tnow b{font-weight:200;font-size:1.18rem;letter-spacing:.06em;color:#dcf0ff}
+  .tnow b small{font-size:.62rem;letter-spacing:.14em;margin-left:.3em;opacity:.7}
+
+  .prog{
+    position:absolute;
+    top:calc(env(safe-area-inset-top,0px) + 10.2vh);
+    left:7vw;display:flex;flex-direction:row;gap:7px;align-items:center;
+    opacity:0;transition:opacity 1.2s ease;
+  }
+  .prog.on{opacity:1}
+  .pdot{width:22px;height:2px;background:rgba(255,255,255,.14);transition:all .6s ease}
+  .pdot.done{background:rgba(143,208,242,.42)}
+  .pdot.now{background:rgba(200,236,255,.95);width:34px}
+
+  .pin{
+    position:absolute;transform:translate(-50%,-50%);
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:.68rem;letter-spacing:.14em;line-height:1.8;
+    color:rgba(212,232,246,.92);text-align:center;
+    text-shadow:0 2px 14px rgba(0,0,0,.95);
+    opacity:0;transition:opacity .8s ease;white-space:nowrap;
+  }
+  .pin.on{opacity:1}
+  .pin em{font-style:normal;color:var(--ember)}
+
+  #reveal{
+    position:fixed;inset:0;z-index:22;
+    display:flex;align-items:center;justify-content:flex-start;
+    background:linear-gradient(100deg,rgba(3,5,8,.985) 0%,rgba(3,5,8,.965) 55%,rgba(3,5,8,.93) 100%);
+    opacity:0;pointer-events:none;transition:opacity 1.6s ease;
+    padding:8vh 7vw 8vh 9vw;
+    overflow-y:auto;-webkit-overflow-scrolling:touch;
+  }
+  #reveal.on{opacity:1;pointer-events:auto}
+  .rv{max-width:640px;width:100%;margin-top:auto;margin-bottom:auto}
+  .rv-col{min-width:0}
+
+  /* 章の番号（SCENE○○）は出さない */
+  .rv-k,.narr-k{display:none}
+
+  /* 横長の画面でだけ、見出しと本文を二段に分ける */
+  @media (min-width:1200px){
+    #reveal{padding:6vh 5vw 6vh 6vw}
+    .rv{
+      max-width:1240px;
+      display:grid;
+      grid-template-columns:minmax(0,42fr) minmax(0,58fr);
+      column-gap:4.5vw;
+      align-items:start;
+    }
+    .rv-colA{grid-column:1;grid-row:1}
+    .rv-colB{grid-column:2;grid-row:1}
+    .rv-btns{grid-column:1 / -1;grid-row:2;margin-top:3.4em}
+    .rv-h{margin-bottom:0}
+    .rv-s{margin-top:2.2em}
+  }
+  @media (min-width:1600px){
+    .rv-h{font-size:1.72rem}
+    .rv-b{font-size:1.06rem}
+  }
+  .rv-k{
+    font-size:.48rem;letter-spacing:.46em;color:var(--accent);
+    font-family:"Helvetica Neue",Arial,sans-serif;margin-bottom:2.2em;
+    opacity:0;transform:translateY(10px);transition:all 1.2s ease;
+  }
+  .rv-h{
+    font-size:1.52rem;letter-spacing:.2em;font-weight:300;
+    line-height:1.95;margin-bottom:1.8em;
+    opacity:0;transform:translateY(12px);transition:all 1.3s ease .25s;
+  }
+  .rv-b{
+    font-size:1.0rem;line-height:2.2;letter-spacing:.06em;
+    color:rgba(231,241,249,.92);
+    opacity:0;transform:translateY(12px);transition:all 1.3s ease .5s;
+  }
+  .rv-b em{font-style:normal;color:#a8dcf6}
+  .rv-fig{
+    margin-top:.4em;max-width:420px;
+    opacity:0;transform:translateY(12px);transition:all 1.3s ease .62s;
+  }
+  .rv-fig svg{width:100%;height:auto;display:block}
+  .rv-fig .fl{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:11px;letter-spacing:.08em;fill:rgba(156,184,206,.82)}
+  .rv-fig .fa{fill:#a8dcf6}
+  .rv-fig .fw{fill:#ffd9a0}
+  @media (max-width:900px){ .rv-fig{max-width:100%;margin-top:1.6em} }
+  .rv-s{
+    margin-top:2.6em;padding-top:1.7em;
+    border-top:1px solid rgba(255,255,255,.1);
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:.68rem;line-height:2.0;letter-spacing:.02em;
+    color:rgba(156,184,206,.74);
+    opacity:0;transform:translateY(12px);transition:all 1.3s ease .75s;
+  }
+  #reveal.on .rv-k,#reveal.on .rv-h,#reveal.on .rv-b,#reveal.on .rv-s,
+  #reveal.on .rv-fig{opacity:1;transform:translateY(0)}
+  .rv-btns{margin-top:2.8em;display:flex;gap:18px;flex-wrap:wrap;align-items:center;opacity:0;transition:opacity 1.4s ease 1.1s}
+  #reveal.on .rv-btns{opacity:1}
+  .btn{
+    font-family:inherit;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:210px;min-height:66px;
+    font-size:.82rem;letter-spacing:.3em;text-indent:.3em;
+    color:rgba(226,244,255,.95);
+    padding:0 2.2em;
+    position:relative;overflow:hidden;
+    background:linear-gradient(118deg,rgba(186,223,249,.05) 0%,rgba(140,195,235,.012) 44%,rgba(186,223,249,.038) 100%);
+    border:1px solid rgba(168,212,243,.13);
+    box-shadow:
+      inset 0 1px 0 rgba(226,246,255,.26),
+      inset 1px 0 0 rgba(198,231,252,.10),
+      inset -1px 0 0 rgba(198,231,252,.10),
+      inset 0 -1px 0 rgba(150,196,232,.07),
+      0 10px 30px rgba(0,0,0,.30);
+    transition:border-color .5s ease,box-shadow .5s ease,color .45s ease;
+  }
+  .btn::before{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(118deg,transparent 28%,rgba(205,236,255,.05) 45%,rgba(205,236,255,.075) 50%,transparent 68%);
+  }
+  .btn::after{
+    content:'';position:absolute;inset:0;
+    background:linear-gradient(118deg,transparent 40%,rgba(200,235,255,.16) 50%,transparent 60%);
+    transform:translateX(-125%);transition:transform 1.1s ease;
+  }
+  .btn:hover{border-color:rgba(190,230,255,.28);box-shadow:inset 0 1px 0 rgba(236,251,255,.40),inset 1px 0 0 rgba(210,240,255,.16),inset -1px 0 0 rgba(210,240,255,.16),inset 0 -1px 0 rgba(160,206,240,.10),0 12px 34px rgba(0,0,0,.34)}
+  .btn:active{box-shadow:inset 0 1px 0 rgba(236,251,255,.5),0 4px 14px rgba(0,0,0,.4)}
+  .btn:hover::after{transform:translateX(125%)}
+  .btn.ghost{
+    background:linear-gradient(118deg,rgba(186,223,249,.022) 0%,rgba(140,195,235,.006) 50%,rgba(186,223,249,.018) 100%);
+    border-color:rgba(150,205,240,.085);
+    color:rgba(182,208,228,.7);min-width:170px;
+    box-shadow:inset 0 1px 0 rgba(226,246,255,.13),0 8px 22px rgba(0,0,0,.24);
+  }
+  .btn.ghost::before{opacity:.5}
+  .btn.ghost:hover{
+    border-color:rgba(150,205,240,.2);color:rgba(222,240,252,.94);
+    box-shadow:inset 0 1px 0 rgba(236,251,255,.24),0 10px 26px rgba(0,0,0,.3);
+  }
+
+  #curtain{
+    position:fixed;inset:0;z-index:30;background:#04060a;
+    opacity:1;pointer-events:none;transition:opacity 1.4s ease;
+  }
+  #curtain.clear{opacity:0}
+  .load{
+    position:fixed;inset:0;z-index:40;
+    display:flex;align-items:center;justify-content:center;background:#04060a;
+    font-family:"Helvetica Neue",Arial,sans-serif;
+    font-size:.54rem;letter-spacing:.46em;color:rgba(148,180,205,.42);
+    transition:opacity 1.2s ease;
+  }
+  .load.hide{opacity:0;pointer-events:none}
+  .err{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:#04060a;z-index:90;color:#e88;
+    font-family:monospace;font-size:12px;padding:30px;text-align:center;
+    white-space:pre-wrap;line-height:1.8;
+  }
+  @media (max-width:700px){
+    .narr-go,.btn{min-width:180px;min-height:58px;font-size:.74rem}
+    .btn.ghost{min-width:146px}
+    .narr-line{font-size:.9rem;line-height:2.25}
+    .narr-line.big{font-size:1.3rem}
+    .rv-h{font-size:1.08rem}
+    .rv-b{font-size:.8rem}
+    .gauge{left:2.6vw}
+    .gauge .v{font-size:1rem}
+    .tscale{right:3.2vw;height:52vh}
+    .tmark{width:110px}
+    .tmark b{font-size:.4rem;letter-spacing:.1em}
+  }
+
+/* ══ iPad 11インチ向け ══ */
+html{ font-size: 16px !important; }
+.grid{ width:min(86vw,1100px) !important; }
+#menu{ padding:6vh 6vw !important; }
+#narr > *{ width:min(78vw,900px) !important; }
+.rv{ max-width:min(84vw,1000px) !important; }
+@media (min-width:940px){ .rv{ max-width:min(90vw,1180px) !important; } }
+.btn{ min-width:200px !important; min-height:62px !important; }
+.narr-go{ min-width:226px !important; min-height:62px !important; }
+.enter{ min-width:200px !important; min-height:60px !important; }
+.tknob{ transform: translate(-2.2rem, 50%) !important; }
+</style>
+</head>
+<body>
+
+<div id="view"></div>
+
+<div id="gknob"><div class="kb"><i></i><i></i><i></i></div><div class="kl">こ こ を つ か む</div></div>
+
+
+<div class="hud">
+  <div class="tag" id="tag"><div class="t" id="tagT"></div></div>
+  <div class="prog" id="prog"></div>
+
+  <div class="gauge" id="gauge">
+    <div class="row" id="gRow1">
+      <div class="k" id="gK1">入 射 角</div>
+      <div class="v"><span id="gV1">0</span><small id="gU1">&deg;</small></div>
+    </div>
+    <div class="row" id="gRow2">
+      <div class="k" id="gK2">屈 折 角</div>
+      <div class="v"><span id="gV2">0</span><small id="gU2">&deg;</small></div>
+    </div>
+    <div class="note" id="gNote"></div>
+  </div>
+
+  <div class="tscale" id="tscale">
+    <div class="tfill" id="tfill"></div>
+    <div class="thit" id="thit"></div>
+    <div class="tknob" id="tknob"><span class="tgrip"><i></i><i></i><i></i></span><b><span id="tknobv">10</span><small id="tknobu">mm</small></b></div>
+    <div class="tnow" id="tnow"><i></i><b><span id="tnowv">0</span><small>&deg;</small></b></div>
+  </div>
+
+  <div class="tools" id="tools">
+    <button class="tool go" id="tNext">つ ぎ へ</button>
+  </div>
+  <div class="ops" id="ops">
+    <button class="tool" id="tWide" style="display:none">ぜ ん た い を 見 る</button>
+  </div>
+
+  <div class="pin" id="pinA"></div>
+  <div class="pin" id="pinB"></div>
+  <div class="pin" id="pinC"></div>
+
+  <div class="guide" id="guide"></div>
+  <div class="meter" id="meter">
+    <div class="mbar"><div class="mfill" id="mfill"></div></div>
+    <div class="mlbl"><span id="mname"></span><span id="mval">0%</span></div>
+  </div>
+</div>
+
+<div id="narr">
+  <div class="narr-k" id="narrK"></div>
+  <div id="narrLines"></div>
+  <div class="narr-foot"><button class="narr-go" id="narrGo">つ づ け る<span>&rsaquo;</span></button></div>
+</div>
+
+<div id="reveal">
+  <div class="rv">
+    <div class="rv-col rv-colA">
+      <div class="rv-k" id="rvK"></div>
+      <div class="rv-h" id="rvH"></div>
+      <div class="rv-fig" id="rvFig"></div>
+    </div>
+    <div class="rv-col rv-colB">
+      <div class="rv-b" id="rvB"></div>
+      <div class="rv-s" id="rvS"></div>
+    </div>
+    <div class="rv-btns">
+      <button class="btn ghost" id="rvAgain">も う 一 度</button>
+      <button class="btn" id="rvNext">つ ぎ へ</button>
+    </div>
+  </div>
+</div>
+
+<div id="curtain"></div>
+<div class="load" id="load">L O A D I N G</div>
+<div class="err" id="err"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+function fail(e,where){
+  var el=document.getElementById('err');
+  el.style.display='flex';
+  el.textContent=(where||'ERROR')+': '+(e&&e.message?e.message:String(e))+
+    (e&&e.stack?'\n\n'+String(e.stack).split('\n').slice(0,4).join('\n'):'');
+  if(window.console) console.error(e);
+}
+
+try{
+if(typeof THREE==='undefined') throw new Error('Three.js を読み込めませんでした');
+
+/* ════════════ 0. DOM ════════════ */
+var elTag=document.getElementById('tag');
+var elTagT=document.getElementById('tagT');
+var elGuide=document.getElementById('guide');
+var elMeter=document.getElementById('meter');
+var elFill=document.getElementById('mfill');
+var elVal=document.getElementById('mval');
+var elName=document.getElementById('mname');
+var elProg=document.getElementById('prog');
+var elNarr=document.getElementById('narr');
+var elNarrK=document.getElementById('narrK');
+var elNarrL=document.getElementById('narrLines');
+var elNarrGo=document.getElementById('narrGo');
+var elReveal=document.getElementById('reveal');
+var elRvK=document.getElementById('rvK');
+var elRvH=document.getElementById('rvH');
+var elRvB=document.getElementById('rvB');
+var elRvFig=document.getElementById('rvFig');
+var elRvS=document.getElementById('rvS');
+var elAgain=document.getElementById('rvAgain');
+var elNext=document.getElementById('rvNext');
+var embedded=(window.parent && window.parent!==window);
+var elCurtain=document.getElementById('curtain');
+var elGauge=document.getElementById('gauge');
+var gRow1=document.getElementById('gRow1'), gRow2=document.getElementById('gRow2');
+var gK1=document.getElementById('gK1'), gV1=document.getElementById('gV1'), gU1=document.getElementById('gU1');
+var gK2=document.getElementById('gK2'), gV2=document.getElementById('gV2'), gU2=document.getElementById('gU2');
+var gNote=document.getElementById('gNote');
+var elTS=document.getElementById('tscale');
+var elTFill=document.getElementById('tfill');
+var elTNow=document.getElementById('tnow');
+var elTNowV=document.getElementById('tnowv');
+var elPinA=document.getElementById('pinA');
+var elPinB=document.getElementById('pinB');
+var elPinC=document.getElementById('pinC');
+/* おくゆきのある場所にふきだしを置く */
+function setPinZ(el,wx,wy,wz,dx,dy,html){
+  if(!html){ el.classList.remove('on'); return; }
+  var v=new THREE.Vector3(wx,wy,wz);
+  v.project(camera);
+  el.style.left=((v.x*0.5+0.5)*window.innerWidth+(dx||0))+'px';
+  el.style.top=((-v.y*0.5+0.5)*window.innerHeight+(dy||0))+'px';
+  el.innerHTML=html;
+  el.classList.add('on');
+}
+
+/* ════════════ 1. 光学定数 ════════════ */
+/* ソーダ石灰ガラスの屈折率：コーシーの式 n = A + B/λ^2（λはμm）
+   実測の n_F(486nm)=1.5240 / n_C(656nm)=1.5155 を通るようにした */
+var CA=1.505159, CB=0.004450;
+function nOf(lamNm){
+  var l=lamNm/1000;
+  return CA+CB/(l*l);
+}
+var N_D=nOf(587.6);                        /* ≒1.5180 */
+var THETA_C=Math.asin(1/N_D)*180/Math.PI;  /* ≒41.2° */
+var THETA_B=Math.atan(N_D)*180/Math.PI;    /* ≒56.6° */
+var APEX=60;                               /* プリズムの頂角 */
+var ABBE=(N_D-1)/(nOf(486.1)-nOf(656.3));  /* ≒61 */
+
+/* 可視光を7本に分けて追跡する */
+var SPECTRUM=[
+  {lam:660,c:0xff4d3a},{lam:610,c:0xff9a3c},{lam:580,c:0xffe14a},
+  {lam:540,c:0x6bf06b},{lam:490,c:0x46c8ff},{lam:450,c:0x5a78ff},{lam:415,c:0xa65cff}
+];
+
+/* フレネル反射率（無偏光） */
+function fresnel(thetaDeg,n1,n2){
+  var ti=thetaDeg*Math.PI/180;
+  var si=Math.sin(ti);
+  var st=n1/n2*si;
+  if(st>=1) return 1;
+  var tt=Math.asin(st);
+  var ci=Math.cos(ti), ct=Math.cos(tt);
+  var rs=(n1*ci-n2*ct)/(n1*ci+n2*ct);
+  var rp=(n1*ct-n2*ci)/(n1*ct+n2*ci);
+  return Math.min(1,(rs*rs+rp*rp)*0.5);
+}
+
+/* 2Dベクトル */
+function v2(x,y){ return {x:x,y:y}; }
+function vlen(a){ return Math.sqrt(a.x*a.x+a.y*a.y); }
+function vnorm(a){ var l=vlen(a)||1; return v2(a.x/l,a.y/l); }
+function vdot(a,b){ return a.x*b.x+a.y*b.y; }
+function vadd(a,b){ return v2(a.x+b.x,a.y+b.y); }
+function vmul(a,s){ return v2(a.x*s,a.y*s); }
+function vrot(a,r){ var c=Math.cos(r),s=Math.sin(r); return v2(a.x*c-a.y*s,a.x*s+a.y*c); }
+
+/* 屈折（ベクトル形式）。面の外向き法線 Nout を与える。全反射なら null */
+function refractAt(I,Nout,n1,n2){
+  var N=v2(Nout.x,Nout.y);
+  if(vdot(I,N)>0){ N.x=-N.x; N.y=-N.y; }
+  var eta=n1/n2;
+  var ci=-vdot(I,N);
+  var k=1-eta*eta*(1-ci*ci);
+  if(k<0) return null;
+  var t=eta*ci-Math.sqrt(k);
+  return vnorm(v2(eta*I.x+t*N.x, eta*I.y+t*N.y));
+}
+function reflectAt(I,Nout){
+  var N=v2(Nout.x,Nout.y);
+  if(vdot(I,N)>0){ N.x=-N.x; N.y=-N.y; }
+  var d=vdot(I,N);
+  return vnorm(v2(I.x-2*d*N.x, I.y-2*d*N.y));
+}
+/* 線分との交点（P+tD と A→B）。t>eps かつ 0<=u<=1 のとき {t,u,p} */
+function segHit(P,D,A,B){
+  var ex=B.x-A.x, ey=B.y-A.y;
+  var den=D.x*ey-D.y*ex;
+  if(Math.abs(den)<1e-9) return null;
+  var qx=A.x-P.x, qy=A.y-P.y;
+  var t=(qx*ey-qy*ex)/den;
+  var u=(qx*D.y-qy*D.x)/den;
+  if(t<1e-4||u<-0.0001||u>1.0001) return null;
+  return {t:t,u:u,p:v2(P.x+D.x*t,P.y+D.y*t)};
+}
+
+/* ════════════ 2. 台本 ════════════ */
+var CHAPTER_INTRO = {
+  k:'',
+  lines:[
+    ['光 を 操 る','big'],
+    'ガラスは光を通す。でも、ただ通しているわけではない。',
+    '向きを変え、色に分け、ときには逃げられなくして閉じこめる。',
+    'レンズも、プリズムも、光ファイバーも、同じひとつの性質から生まれている。',
+    '光がガラスに入ると、進む速さが落ちる。それだけだ。',
+    ['四つの場面で、その「それだけ」がどこまで化けるのかを見ていく。','sm']
+  ]
+};
+
+var SCENES=[
+  {
+    key:'sandbox',
+    tagT:'曲 げ る',
+    narrK:'',
+    meter:'板 の 厚 さ',
+    narr:[
+      'まず、なにも決めずに触ってみる。',
+      'ガラスに光が入ると、進む向きが変わる。空気の中とガラスの中で、光の速さが違うからだ。',
+      '当てる向きを変えれば、曲がりかたが変わる。板を厚くすれば、中を通る道が長くなる。',
+      '気のすむまで動かしてから、つぎへ。',
+      ['画面をなぞると光源が動く。右はしのつまみで、板の厚さを変えられる。','sm']
+    ],
+    guide:'なぞって 光源を動かす ／ つまみで 厚さを変える',
+    rv:{
+      k:'S C E N E  0 1',
+      h:'速さが落ちると、<br>向きが変わる',
+      fig:'<svg viewBox="0 0 420 200"><line x1="205" y1="14" x2="205" y2="186" stroke="rgba(255,255,255,.16)" stroke-width="1"/><rect x="205" y="14" width="200" height="172" fill="rgba(168,220,246,.045)"/><text class="fl" x="160" y="28">空気</text><text class="fl" x="214" y="28">ガラス</text><line x1="168" y1="104" x2="252" y2="104" stroke="rgba(255,255,255,.30)" stroke-width="1" stroke-dasharray="3 4"/><line x1="52" y1="36" x2="205" y2="104" stroke="#e7f1f9" stroke-width="1.5"/><g stroke="#a8dcf6" stroke-width="1.2" opacity=".85"><line x1="76" y1="30" x2="60" y2="67"/><line x1="117" y1="48" x2="101" y2="85"/><line x1="158" y1="67" x2="142" y2="103"/></g><line x1="205" y1="104" x2="398" y2="150" stroke="#e7f1f9" stroke-width="1.5"/><g stroke="#a8dcf6" stroke-width="1.2" opacity=".85"><line x1="238" y1="97" x2="229" y2="135"/><line x1="266" y1="104" x2="257" y2="142"/><line x1="294" y1="110" x2="285" y2="148"/><line x1="322" y1="117" x2="313" y2="155"/></g><text class="fl" x="48" y="92">はやい</text><text class="fl fa" x="232" y="180">おそい＝すじがつまる</text><text class="fl fw" x="300" y="52">速さは 1/1.52</text></svg>',
+      b:'ガラスの中では、光は空気中の<em>3分の2ほどの速さ</em>に落ちる。斜めに入ると、先に入ったほうが先に遅くなる。列の片側だけ足を止めるようなもので、進む向きはそちらへ傾く。これが<em>屈折</em>だ。<br><br>出ていく光は、入ってきた向きと平行に戻る。ただし横にずれる。板を厚くするほど、ずれは大きい。<br><br>逆にガラスの内側から寝かせて当てると、こんどは<em>外に出られなくなる</em>。これを使ったのが<em>光ファイバー</em>で、曲がっていても光が漏れずに進む。',
+      s:'n = 1.518（ソーダ石灰ガラス、d線587.6nm）。スネルの法則 sinθ1 = n sinθ2 より、θ1→90°の極限で θ2 = arcsin(1/n) = 41.2°。平行平板では入射面と射出面の法線が平行なため、射出光は入射光と平行になり、板の厚さと入射角に応じた横ずれだけが生じる。各面での反射率はフレネルの式（無偏光 R=(Rs+Rp)/2）で計算し、線の明るさに反映している。'
+    }
+  },
+  {
+    key:'lens',
+    tagT:'集 め る',
+    narrK:'',
+    meter:'ま る み',
+    narr:[
+      '曲がるなら、集められる。',
+      'ガラスの面をまるくすると、場所ごとに曲がる量が変わる。',
+      'まんなかはまっすぐ、ふちほど強く内へ曲がる。',
+      'うまく合わせると、ぜんぶが一点で重なる。',
+      ['右はしのつまみで、面のまるみを変えてみて。','sm']
+    ],
+    guide:'右はしの つまみで 面のまるみを変える',
+    rv:{
+      k:'S C E N E  0 2',
+      h:'曲げかたをそろえると、<br>一点に集まる',
+      fig:'<svg viewBox="0 0 420 200"><path d="M140 28 Q178 100 140 172 Q102 100 140 28 Z" fill="rgba(168,220,246,.10)" stroke="#a8dcf6" stroke-width="1.2"/><line x1="24" y1="40" x2="140" y2="40" stroke="#e7f1f9" stroke-width="1.3" opacity=".85"/><line x1="140" y1="40" x2="330" y2="100" stroke="#e7f1f9" stroke-width="1.3" opacity=".85"/><line x1="24" y1="70" x2="140" y2="70" stroke="#e7f1f9" stroke-width="1.3" opacity=".85"/><line x1="140" y1="70" x2="330" y2="100" stroke="#e7f1f9" stroke-width="1.3" opacity=".85"/><line x1="24" y1="100" x2="140" y2="100" stroke="#e7f1f9" stroke-width="1.3" opacity=".85"/><line x1="140" y1="100" x2="330" y2="100" stroke="#e7f1f9" stroke-width="1.3" opacity=".85"/><line x1="24" y1="130" x2="140" y2="130" stroke="#e7f1f9" stroke-width="1.3" opacity=".85"/><line x1="140" y1="130" x2="330" y2="100" stroke="#e7f1f9" stroke-width="1.3" opacity=".85"/><line x1="24" y1="160" x2="140" y2="160" stroke="#e7f1f9" stroke-width="1.3" opacity=".85"/><line x1="140" y1="160" x2="330" y2="100" stroke="#e7f1f9" stroke-width="1.3" opacity=".85"/><circle cx="330" cy="100" r="4.5" fill="#ffd9a0"/><circle cx="330" cy="100" r="11" fill="none" stroke="#ffd9a0" stroke-width="1" opacity=".45"/><line x1="140" y1="100" x2="330" y2="100" stroke="rgba(255,255,255,.30)" stroke-width="1" stroke-dasharray="3 4"/><text class="fl" x="24" y="26">平行な光</text><text class="fl fa" x="190" y="34">ふちほど強く曲がる</text><text class="fl fw" x="292" y="80">焦点</text><text class="fl" x="24" y="190">まるくするほど 焦点は近づく</text></svg>',
+      b:'まるい面では、当たる場所によって面のかたむきが違う。まんなかはほとんど曲がらず、ふちほど強く内へ曲がる。その差がつり合う一点が<em>焦点</em>だ。<br><br>面をまるくするほど焦点は近づき、平らにするほど遠ざかる。なぞって合わせたのは、その距離だった。<br><br>この一枚が、<em>眼鏡</em>であり、<em>望遠鏡</em>であり、<em>顕微鏡</em>であり、<em>カメラ</em>である。遠くの星も、水の中の小さな生きものも、先にガラスが集めてくれた光を、人が見ていた。',
+      s:'薄いレンズの公式 1/f = (n−1)(1/R1 − 1/R2) より、両面が同じまるみ R の凸レンズでは f = R / (2(n−1)) ≒ R / 1.036（n=1.518）。画面に出している焦点きょりは式からではなく、実際に追跡した光線が軸と交わる位置から読んでいる。そのため、ふちを通った光のほうが手前で交わる（球面収差）。実際のレンズでこれを抑えるには、面を球面から外すか、複数枚を組み合わせる。'
+    }
+  },
+  {
+    key:'disperse',
+    tagT:'分 け る',
+    narrK:'',
+    meter:'白 に も ど す',
+    narr:[
+      '屈折率は、色によってすこし違う。',
+      '紫の光のほうが、赤の光より強く曲がる。',
+      'だから三角のガラスに白い光を通すと、虹の順にほどけていく。',
+      'では、その虹をもう一枚のガラスで受けたら どうなるか。',
+      ['ガラスを指でつかむと、そのまま回せる。','sm']
+    ],
+    guide:'ガラスをつかんで 回す',
+    rv:{
+      k:'S C E N E  0 3',
+      h:'白は、もともと束ねられていた',
+      fig:'<svg viewBox="0 0 420 200"><line x1="62" y1="26" x2="62" y2="158" stroke="rgba(255,255,255,.16)" stroke-width="1"/><line x1="62" y1="158" x2="392" y2="158" stroke="rgba(255,255,255,.16)" stroke-width="1"/><polyline points="76,48 113,70 156,91 209,110 252,122 284,129 337,140" fill="none" stroke="#a8dcf6" stroke-width="1.8"/><circle cx="76" cy="48" r="4" fill="#a65cff"/><circle cx="337" cy="140" r="4" fill="#ff5a46"/><line x1="62" y1="48" x2="76" y2="48" stroke="rgba(255,255,255,.30)" stroke-width="1" stroke-dasharray="3 3"/><line x1="62" y1="140" x2="337" y2="140" stroke="rgba(255,255,255,.30)" stroke-width="1" stroke-dasharray="3 3"/><text class="fl" x="4" y="52">1.531</text><text class="fl" x="4" y="144">1.515</text><text class="fl" x="66" y="176">むらさき 415nm</text><text class="fl" x="286" y="176">あか 660nm</text><text class="fl fa" x="150" y="42">遅くなる量</text><text class="fl fw" x="150" y="62">差は 0.016 だけ</text></svg>',
+      b:'遅くなる量は、色によってわずかに違う。赤が<em>1.515</em>、紫が<em>1.531</em>。差は0.016だが、面を2回通るうちに広がって虹になる。<em>分散</em>という。<br><br>ここまでなら「ガラスが色をつけた」とも言える。それを否定したのが、さっきの2つだ。<br><br>さかさまのガラスで受けると、<em>また白にもどった</em>。ガラスが色をつけているなら、白には帰らない。<br><br>1色だけ抜き出して通しても、<em>それ以上は分かれない</em>。限界があるということは、白がもともと色の集まりだったということだ。',
+      s:'2枚目は、実際には1枚目のすぐ後ろに置く。ここでは絵として離してあるため、出たあとに色ごとの位置がずれる。そのぶんは描かずに一点へ集めている（向きの計算はそのまま）。屈折率の波長依存はコーシーの式 n(λ) = A + B/λ² で近似した（A=1.5052、B=0.00445 μm²、n_F=1.5240・n_C=1.5155 を通るように決定）。アッベ数 νd = (n_d−1)/(n_F−n_C) ≒ 61。頂角60°の等辺プリズムの最小偏角は Dmin = 2·arcsin(n·sin30°) − 60° ≒ 38.7°、そのときの入射角は arcsin(n·sin30°) ≒ 49.4° で、プリズム内を対称に通る。なお実際の赤から紫までの広がりはこの条件で約1.4°しかなく画面では見分けられないため、作図では d線を中心に約7倍に広げて描いている（表示している角度の数値は実際の計算値）。'
+    }
+  },
+  {
+    key:'mirror',
+    tagT:'映 す',
+    narrK:'',
+    meter:'ふ っ た 角 度',
+    narr:[
+      '夜、電車の窓が鏡になることがある。',
+      '同じ一枚のガラスなのに、見る角度で、透けるか映るかが変わる。',
+      '正面から見ると、反射するのはたった4%ほど。',
+      'でも寝かせて見ていくと、その割合がどんどん増えていく。',
+      ['左右になぞって、ガラスを寝かせていってみて。','sm']
+    ],
+    guide:'左右になぞって ガラスを寝かせる',
+    rv:{
+      k:'S C E N E  0 4',
+      h:'透明と鏡は、同じ面の両面',
+      fig:'<svg viewBox="0 0 420 200"><line x1="62" y1="26" x2="62" y2="166" stroke="rgba(255,255,255,.16)" stroke-width="1"/><line x1="62" y1="166" x2="396" y2="166" stroke="rgba(255,255,255,.16)" stroke-width="1"/><polyline points="62,160 133,160 203,159 239,158 261,155 309,142 344,114 362,85 380,32" fill="none" stroke="#a8dcf6" stroke-width="1.8"/><circle cx="62" cy="160" r="4" fill="#ffd9a0"/><line x1="62" y1="32" x2="380" y2="32" stroke="rgba(255,255,255,.30)" stroke-width="1" stroke-dasharray="3 3"/><text class="fl" x="12" y="36">100%</text><text class="fl" x="18" y="164">0%</text><text class="fl" x="52" y="184">正面</text><text class="fl" x="286" y="184">寝かせるほど</text><text class="fl fw" x="74" y="150">4.2%</text><text class="fl fa" x="206" y="64">かすめる角度で</text><text class="fl fa" x="206" y="84">ほぼ 100%</text></svg>',
+      b:'ガラスの表面は、いつも光の一部を跳ね返している。正面なら<em>4.2%</em>。残りは通るので、透明に見える。<br><br>寝かせるほど反射は増え、かすめる角度では<em>ほぼ100%</em>。完全な鏡になる。<br><br>ただし夜の窓が鏡になるのは、角度の話ではない。<em>外が暗いから</em>だ。4.2%しか跳ね返さなくても、明るい室内の4.2%のほうが、暗い外から届く光より強い。昼に鏡にならないのは、その比が逆になるからである。',
+      s:'垂直入射の反射率 R = ((n−1)/(n+1))² = ((1.518−1)/(1.518+1))² = 4.2%（片面）。角度依存はフレネルの式で、無偏光では R =(Rs+Rp)/2 として計算した。ブリュースター角 θB = arctan(n) = 56.6° で p 偏光成分の反射率が 0 になり、反射光は s 偏光のみになる。'
+    }
+  }
+];
+
+var FINALE={
+  k:'光 を 操 る',
+  h:'ただ速さが落ちるだけで、<br>これだけのことが起きる',
+  b:'ガラスがしていることは、ひとつしかない。<em>光の進む速さを落とす</em>。それだけだ。<br><br>遅くなるから<em>曲がり</em>、面をまるくすれば曲がりかたがそろって<em>集まり</em>、遅くなる量が色でわずかに違うから<em>分かれ</em>、速さの変わる境目ではいつも少し<em>跳ね返る</em>。眼鏡も、望遠鏡も、カメラも、光ファイバーも、夜の窓も、全部この一行から出てきている。<br><br>透明というのは「何もしていない」ことではない。<em>光にいちばん深く干渉しながら、それを見せない</em>という状態のことだ。',
+  fig:'<svg viewBox="0 0 420 200"><defs><marker id="fz" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="rgba(168,220,246,.6)"/></marker></defs><text class="fl" x="0" y="12">ぜんぶ、ひとつのことから出ている</text><rect x="0" y="76" width="150" height="48" rx="3" fill="rgba(150,214,246,.10)" stroke="rgba(150,214,246,.55)"/><text class="fl fa" x="14" y="96">ガラスの中では</text><text class="fl fa" x="14" y="113">光がおそくなる</text><line x1="156" y1="92" x2="214" y2="46" stroke="rgba(168,220,246,.6)" marker-end="url(#fz)"/><line x1="156" y1="100" x2="214" y2="86" stroke="rgba(168,220,246,.6)" marker-end="url(#fz)"/><line x1="156" y1="108" x2="214" y2="126" stroke="rgba(168,220,246,.6)" marker-end="url(#fz)"/><line x1="156" y1="116" x2="214" y2="166" stroke="rgba(168,220,246,.6)" marker-end="url(#fz)"/><text class="fl" x="224" y="40">曲がる</text><text class="fl" x="286" y="40" fill="rgba(140,170,194,.66)">眼鏡・光ファイバー</text><text class="fl" x="224" y="90">集まる</text><text class="fl" x="286" y="90" fill="rgba(140,170,194,.66)">望遠鏡・カメラ</text><text class="fl" x="224" y="130">色に分かれる</text><text class="fl" x="316" y="130" fill="rgba(140,170,194,.66)">虹・分光</text><text class="fl" x="224" y="170">少し跳ね返る</text><text class="fl" x="316" y="170" fill="rgba(140,170,194,.66)">夜の窓</text><text class="fl fa" x="0" y="196">透明とは、何もしていないことではない</text></svg>',
+  s:'この章の数値はすべて n = 1.518（ソーダ石灰ガラス、d線）を基準に計算した。鉛クリスタル（PbO 24%以上）では n ≒ 1.545〜1.7 となり、臨界角はより小さく、分散はより強くなる。カットグラスがよく輝くのはこのためである。'
+};
+
+var T_MIN=0, T_MAX=90;
+
+/* ════════════ 3. 状態 ════════════ */
+var mode='chapter';
+var sceneIdx=0;
+/* 発表用：?s=N でその場面だけを開く（1始まり）。終わったら章一覧へ戻る。 */
+var DEMO=parseInt(((location.search||'').match(/[?&]s=(\d+)/)||[])[1]||'0',10)||0;
+var playing=false;
+var gen=0;
+
+var ang=20, angGoal=20;
+/* ───── 自由に試す場 ───── */
+var srcA=Math.PI*0.5+0.62;   /* 光源の向き（板の中心から見て） */
+var SRC_R=3.25;              /* 光源までの距離 */
+var thick=10, thickGoal=10;  /* 板の厚さ（mm） */
+var TH_MIN=2, TH_MAX=60;
+var sbIn=0, sbOut=0, sbR=0, sbBounce=0, sbTIR=false, sbShift=0;
+var sbEx=0, sbEy=0;   /* 光が入ったところ */
+var knobLive=false, knobDrag=false;
+var pressing=false, ptrX=0, ptrY=0;
+var progress=0, doneTimer=0;
+
+var sawLow=false, sawHigh=false;          /* 場面1・4 */
+var crossedC=false, fiberT=0;             /* 場面2 */
+var minDevFound=false, minDevHold=0;      /* 場面3 */
+var polAng=0, pressAmt=0, pressPt=null, peSeen=0;  /* 場面5 */
+
+/* ════════════ 4. 描画基盤 ════════════ */
+var renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.setClearColor(0x04060a,1);
+document.getElementById('view').appendChild(renderer.domElement);
+
+/* ══════ 冷えたガラスを叩く ══════
+   触れた場所で音程が少し変わる。倍音の比は、実際の板や鐘に近い並びにしてある。 */
+function tapRing(nx){
+  var a=audio(); if(!a) return;
+  var t=a.currentTime, base=1460+(nx-0.5)*300;
+  var g=a.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.13,t+0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+1.3);
+  var lp=a.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=6500;
+  g.connect(lp); lp.connect(a.destination);
+  var P=[[1,1],[2.76,0.46],[5.40,0.20],[8.93,0.09]];
+  for(var i=0;i<P.length;i++){
+    var o=a.createOscillator(); o.type='sine';
+    o.frequency.setValueAtTime(base*P[i][0],t);
+    var pg=a.createGain();
+    pg.gain.setValueAtTime(P[i][1],t);
+    pg.gain.exponentialRampToValueAtTime(0.0001,t+1.3/(1+i*0.85));
+    o.connect(pg); pg.connect(g); o.start(t); o.stop(t+1.45);
+  }
+}
+(function(){
+  var cv=renderer.domElement, last=0;
+  cv.addEventListener('pointerdown',function(e){
+    try{
+      if(typeof mode!=='undefined' && mode!=='play') return;
+      if(window.__tapCold && !window.__tapCold()) return;     /* 熱いあいだは鳴らさない */
+      var now=performance.now(); if(now-last<110) return; last=now;
+      var r=cv.getBoundingClientRect();
+      var nx=(e.clientX-r.left)/r.width, ny=(e.clientY-r.top)/r.height;
+      if(Math.abs(nx-0.5)>0.21 || Math.abs(ny-0.5)>0.30) return;  /* ガラスのあたりだけ */
+      tapRing(nx);
+    }catch(err){}
+  },{passive:true});
+})();
+
+
+var scene=new THREE.Scene();
+var camera=new THREE.PerspectiveCamera(40,window.innerWidth/window.innerHeight,0.1,1400);
+camera.position.set(0,0,6.6);
+var camTarget=new THREE.Vector3(0,0,0);
+var camPos=new THREE.Vector3(0,0,6.6);
+var camGoal=new THREE.Vector3(0,0,6.6);
+var mx=0,my=0,tmx=0,tmy=0;
+
+var bg=new THREE.Group();
+scene.add(bg);
+
+var deepMat=new THREE.ShaderMaterial({
+  uniforms:{uTime:{value:0},uWarm:{value:0}},
+  depthWrite:false,
+  vertexShader:[
+    'varying vec2 vUv;',
+    'void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }'
+  ].join('\n'),
+  fragmentShader:[
+    'varying vec2 vUv; uniform float uTime; uniform float uWarm;',
+    'float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }',
+    'float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);',
+    ' return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }',
+    'void main(){',
+    ' vec2 p=vUv-0.5; float d=length(p*vec2(1.45,1.0));',
+    ' float core=smoothstep(0.92,0.02,d);',
+    ' vec3 cool=mix(vec3(0.009,0.016,0.026),vec3(0.044,0.092,0.134),core*0.9);',
+    ' vec3 dark=mix(vec3(0.005,0.008,0.014),vec3(0.016,0.030,0.046),core*0.9);',
+    ' vec3 col=mix(cool,dark,uWarm);',
+    ' float n=noise(vUv*3.1+vec2(uTime*0.019,uTime*0.012));',
+    ' col+=vec3(0.018,0.034,0.050)*n*core*(1.0-uWarm*0.5);',
+    ' float g=hash(vUv*vec2(1920.0,1080.0)+uTime);',
+    ' col+=(g-0.5)*0.012;',
+    ' gl_FragColor=vec4(col,1.0); }'
+  ].join('\n')
+});
+var deepPlane=new THREE.Mesh(new THREE.PlaneGeometry(110,78),deepMat);
+deepPlane.position.z=-32; bg.add(deepPlane);
+
+var beams=[];
+function beam(x,y,z,w,h,color,op,rot){
+  var mat=new THREE.ShaderMaterial({
+    uniforms:{uColor:{value:new THREE.Color(color)},uOp:{value:op},uTime:{value:0},uBoost:{value:0}},
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader:[
+      'varying vec2 vUv; uniform vec3 uColor; uniform float uOp; uniform float uTime; uniform float uBoost;',
+      'void main(){',
+      ' float cx=1.0-abs(vUv.x-0.5)*2.0; cx=pow(clamp(cx,0.0,1.0),2.5);',
+      ' float cy=sin(vUv.y*3.14159); cy=pow(clamp(cy,0.0,1.0),1.25);',
+      ' float pulse=0.8+0.2*sin(uTime*0.42+vUv.y*2.1);',
+      ' gl_FragColor=vec4(uColor,cx*cy*uOp*pulse*(1.0+uBoost)); }'
+    ].join('\n')
+  });
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
+  m.position.set(x,y,z);
+  if(rot) m.rotation.z=rot;
+  bg.add(m); beams.push(m); return m;
+}
+beam(-6.8,0.5,-15,2.9,32,0x4a90c4,0.22,0.10);
+beam(6.1,-0.7,-17,2.1,32,0x6fb3d9,0.18,-0.08);
+beam(-2.6,1.1,-19,3.4,36,0x3f86b6,0.19,0.62);
+beam(3.0,-1.0,-18,2.6,36,0x7cc0e4,0.16,-0.55);
+beam(-9.4,2.0,-16,1.9,34,0x5aa3cf,0.14,0.95);
+beam(9.6,1.3,-14,1.5,34,0x9ad2ef,0.13,-1.02);
+
+var PN=140;
+var pGeo=new THREE.BufferGeometry();
+var pArr=new Float32Array(PN*3);
+var pSeed=[];
+for(var i=0;i<PN;i++){
+  var px=(Math.random()-0.5)*30, py=(Math.random()-0.5)*18, pz=-3-Math.random()*20;
+  pArr[i*3]=px; pArr[i*3+1]=py; pArr[i*3+2]=pz;
+  pSeed.push({x:px,y:py,sp:0.05+Math.random()*0.2,ph:Math.random()*6.28,am:0.18+Math.random()*0.6});
+}
+pGeo.setAttribute('position',new THREE.BufferAttribute(pArr,3));
+bg.add(new THREE.Points(pGeo,new THREE.PointsMaterial({
+  color:0x9fd6f5,size:0.046,transparent:true,opacity:0.42,
+  blending:THREE.AdditiveBlending,depthWrite:false
+})));
+
+function makeEnv(){
+  var S=1024,faces=[];
+  for(var i=0;i<6;i++){
+    var c=document.createElement('canvas'); c.width=c.height=S;
+    var g=c.getContext('2d');
+    var gr=g.createLinearGradient(0,0,0,S);
+    if(i===2){ gr.addColorStop(0,'#1a2f42'); gr.addColorStop(1,'#0b1722'); }
+    else if(i===3){ gr.addColorStop(0,'#04070b'); gr.addColorStop(1,'#020406'); }
+    else { gr.addColorStop(0,'#0f1e2b'); gr.addColorStop(.55,'#070e15'); gr.addColorStop(1,'#03060a'); }
+    g.fillStyle=gr; g.fillRect(0,0,S,S);
+    function bar(x,y,w,h,rot,peak){
+      g.save(); g.translate(x,y); g.rotate(rot);
+      var lg=g.createLinearGradient(-w/2,0,w/2,0);
+      lg.addColorStop(0,'rgba(120,180,225,0)');
+      lg.addColorStop(0.33,'rgba(172,217,250,'+(peak*0.30)+')');
+      lg.addColorStop(0.47,'rgba(232,248,255,'+peak+')');
+      lg.addColorStop(0.53,'rgba(255,255,255,'+peak+')');
+      lg.addColorStop(0.67,'rgba(172,217,250,'+(peak*0.30)+')');
+      lg.addColorStop(1,'rgba(120,180,225,0)');
+      g.fillStyle=lg; g.fillRect(-w/2,-h/2,w,h); g.restore();
+    }
+    function spot(x,y,r,peak){
+      var rg=g.createRadialGradient(x,y,0,x,y,r);
+      rg.addColorStop(0,'rgba(255,255,255,'+peak+')');
+      rg.addColorStop(0.24,'rgba(216,241,255,'+(peak*0.55)+')');
+      rg.addColorStop(0.62,'rgba(140,195,235,'+(peak*0.13)+')');
+      rg.addColorStop(1,'rgba(90,150,200,0)');
+      g.fillStyle=rg; g.fillRect(x-r,y-r,r*2,r*2);
+    }
+    if(i===0){ bar(S*0.30,S*0.46,S*0.15,S*1.6,0.30,1.0); bar(S*0.72,S*0.38,S*0.08,S*1.5,-0.42,0.86); spot(S*0.52,S*0.22,S*0.30,0.52); }
+    else if(i===1){ bar(S*0.62,S*0.50,S*0.17,S*1.7,-0.22,0.96); bar(S*0.24,S*0.60,S*0.07,S*1.4,0.55,0.74); spot(S*0.70,S*0.76,S*0.26,0.44); }
+    else if(i===2){ bar(S*0.50,S*0.44,S*0.28,S*1.8,0.0,1.0); bar(S*0.50,S*0.44,S*1.8,S*0.13,0.0,0.9); spot(S*0.50,S*0.44,S*0.46,0.72); }
+    else if(i===3){ spot(S*0.50,S*0.50,S*0.36,0.11); }
+    else if(i===4){ bar(S*0.37,S*0.48,S*0.12,S*1.6,0.18,0.93); bar(S*0.78,S*0.44,S*0.06,S*1.5,-0.30,0.70); spot(S*0.20,S*0.30,S*0.24,0.38); }
+    else { bar(S*0.46,S*0.52,S*0.19,S*1.7,-0.14,0.88); bar(S*0.16,S*0.40,S*0.055,S*1.4,0.68,0.62); spot(S*0.82,S*0.64,S*0.22,0.36); }
+    faces.push(c);
+  }
+  var t=new THREE.CubeTexture(faces);
+  t.needsUpdate=true; t.minFilter=THREE.LinearFilter; t.magFilter=THREE.LinearFilter;
+  return t;
+}
+var envMap=makeEnv();
+scene.environment=envMap;
+
+var rt=new THREE.WebGLRenderTarget(1024,1024,{
+  minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat
+});
+
+var U={
+  uScene:{value:rt.texture}, uEnv:{value:envMap},
+  uRefraction:{value:0.9}, uDispersion:{value:0.75}, uFresnel:{value:2.05},
+  uTint:{value:0.14}, uGloss:{value:1.3},
+  uMirror:{value:0.0},
+  uStress:{value:0.0}, uStressPt:{value:new THREE.Vector2(0.5,0.5)}, uStressLoc:{value:0.0},
+  uCam:{value:new THREE.Vector3()}
+};
+
+var GLASS_VS=[
+  'varying vec3 vWN; varying vec3 vWP; varying vec4 vS; varying vec3 vVN; varying vec2 vU;',
+  'void main(){',
+  ' vU=uv;',
+  ' vec4 wp=modelMatrix*vec4(position,1.0);',
+  ' vWP=wp.xyz; vWN=normalize(mat3(modelMatrix)*normal);',
+  ' vVN=normalize(normalMatrix*normal);',
+  ' vec4 mv=viewMatrix*wp; vS=projectionMatrix*mv; gl_Position=vS; }'
+].join('\n');
+
+var GLASS_FS=[
+  'uniform sampler2D uScene; uniform samplerCube uEnv;',
+  'uniform float uRefraction,uDispersion,uFresnel,uTint,uGloss,uMirror,uStress,uStressLoc;',
+  'uniform vec2 uStressPt; uniform vec3 uCam;',
+  'varying vec3 vWN; varying vec3 vWP; varying vec4 vS; varying vec3 vVN; varying vec2 vU;',
+  'void main(){',
+  ' vec3 N=normalize(vWN); vec3 V=normalize(uCam-vWP);',
+  ' if(!gl_FrontFacing) N=-N;',
+  ' vec2 su=(vS.xy/vS.w)*0.5+0.5;',
+  ' vec3 NV=normalize(vVN);',
+  ' vec2 off=NV.xy*uRefraction*0.17;',
+  ' float d=uDispersion*0.026;',
+  ' vec2 uR=clamp(su-off*(1.0+d),vec2(0.002),vec2(0.998));',
+  ' vec2 uG=clamp(su-off,vec2(0.002),vec2(0.998));',
+  ' vec2 uB=clamp(su-off*(1.0-d),vec2(0.002),vec2(0.998));',
+  ' vec3 refr=vec3(texture2D(uScene,uR).r,texture2D(uScene,uG).g,texture2D(uScene,uB).b);',
+  ' refr*=mix(vec3(1.0),vec3(0.80,0.96,0.90),uTint);',
+  ' float fres=pow(1.0-clamp(dot(N,V),0.0,1.0),uFresnel);',
+  ' vec3 refl=textureCube(uEnv,reflect(-V,N)).rgb;',
+  ' refl=pow(refl,vec3(0.78))*1.95;',
+  ' float lum=dot(refl,vec3(0.299,0.587,0.114));',
+  ' refl+=refl*smoothstep(0.34,0.95,lum)*1.6;',
+  ' float mixK=clamp(fres*0.94+0.09+uMirror*0.88,0.0,1.0);',
+  ' vec3 col=mix(refr,refl,mixK);',
+  ' vec3 P0=vec3(-4.5,5.5,4.5); vec3 P1=vec3(4.8,1.0,-3.2);',
+  ' vec3 P2=vec3(-2.0,-4.2,3.0); vec3 P3=vec3(3.2,4.6,-1.5);',
+  ' vec3 B0=normalize(normalize(P0-vWP)+V);',
+  ' vec3 B1=normalize(normalize(P1-vWP)+V);',
+  ' vec3 B2=normalize(normalize(P2-vWP)+V);',
+  ' vec3 B3=normalize(normalize(P3-vWP)+V);',
+  ' float n0=max(dot(N,B0),0.0), n1=max(dot(N,B1),0.0);',
+  ' float n2=max(dot(N,B2),0.0), n3=max(dot(N,B3),0.0);',
+  ' float sp=pow(n0,900.0)*1.5+pow(n0,120.0)*0.34',
+  '        +pow(n1,900.0)*0.9+pow(n1,120.0)*0.20',
+  '        +pow(n2,900.0)*0.6+pow(n2,120.0)*0.14',
+  '        +pow(n3,900.0)*0.8+pow(n3,120.0)*0.18;',
+  ' col+=vec3(1.0,0.99,0.97)*sp*uGloss;',
+  ' float edge=pow(1.0-abs(dot(N,V)),4.0);',
+  ' col+=vec3(0.62,0.86,1.0)*edge*0.55;',
+  /* 光弾性：フチの残留応力＋押した点のまわりの干渉色 */
+  ' if(uStress>0.001||uStressLoc>0.001){',
+  '   float ed=min(min(vU.x,1.0-vU.x),min(vU.y,1.0-vU.y));',
+  '   float ph=ed*30.0;',
+  '   float dpt=distance(vU,uStressPt);',
+  '   ph+=uStressLoc*(9.0/(dpt*5.0+0.30));',
+  '   vec3 iri=vec3(0.5+0.5*sin(ph),0.5+0.5*sin(ph+2.09),0.5+0.5*sin(ph+4.19));',
+  '   float amp=smoothstep(0.46,0.02,ed)*uStress',
+  '            +smoothstep(0.55,0.0,dpt)*uStressLoc*1.25;',
+  '   col+=iri*clamp(amp,0.0,1.6)*0.52;',
+  ' }',
+  ' float a=clamp(0.13+fres*0.80+edge*0.55+uMirror*0.45',
+  '   +uStress*0.18+smoothstep(0.55,0.0,distance(vU,uStressPt))*uStressLoc*0.30,0.0,1.0);',
+  ' gl_FragColor=vec4(col,a); }'
+].join('\n');
+
+var glassMat=new THREE.ShaderMaterial({
+  uniforms:U, transparent:true, side:THREE.DoubleSide,
+  vertexShader:GLASS_VS, fragmentShader:GLASS_FS
+});
+glassMat.depthWrite=false;
+
+/* ════════════ 5. 舞台 ════════════ */
+var stage=new THREE.Group();
+scene.add(stage);
+scene.add(new THREE.AmbientLight(0x3a4a5a,0.55));
+var keyL=new THREE.DirectionalLight(0xdaeeff,2.0); keyL.position.set(-4,5.5,5); scene.add(keyL);
+var rimL=new THREE.DirectionalLight(0x8fc4e8,1.5); rimL.position.set(5,1,-4); scene.add(rimL);
+
+/* 光線（加算合成の細い板）をプールして毎フレーム張りなおす */
+var rayG=new THREE.Group(); stage.add(rayG);
+var rayPool=[], rayUsed=0;
+var RAY_VS='varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }';
+var RAY_FS=[
+  'varying vec2 vUv; uniform vec3 uColor; uniform float uOp;',
+  'void main(){',
+  ' float cy=sin(clamp(vUv.y,0.0,1.0)*3.14159);',
+  ' float core=pow(clamp(cy,0.0,1.0),7.0);',
+  ' float halo=pow(clamp(cy,0.0,1.0),1.4);',
+  ' float a=(core*1.0+halo*0.30)*uOp;',
+  ' gl_FragColor=vec4(uColor*(0.55+core*0.75),a); }'
+].join('\n');
+function newRay(){
+  var m=new THREE.Mesh(
+    new THREE.PlaneGeometry(1,1),
+    new THREE.ShaderMaterial({
+      uniforms:{uColor:{value:new THREE.Color(0xffffff)},uOp:{value:1}},
+      transparent:true,depthWrite:false,depthTest:false,
+      blending:THREE.AdditiveBlending,
+      vertexShader:RAY_VS,fragmentShader:RAY_FS
+    })
+  );
+  m.renderOrder=20;
+  rayG.add(m); rayPool.push(m);
+  return m;
+}
+function beginRays(){ rayUsed=0; }
+function endRays(){ for(var i=rayUsed;i<rayPool.length;i++) rayPool[i].visible=false; }
+function seg(x0,y0,x1,y1,w,col,op,z){
+  if(op<=0.004) return;
+  var m=(rayUsed<rayPool.length)?rayPool[rayUsed]:newRay();
+  rayUsed++;
+  var dx=x1-x0, dy=y1-y0;
+  var len=Math.sqrt(dx*dx+dy*dy);
+  if(len<1e-5) return;
+  m.visible=true;
+  m.position.set((x0+x1)*0.5,(y0+y1)*0.5,(z===undefined?0.62:z));
+  m.rotation.z=Math.atan2(dy,dx);
+  m.scale.set(len,w,1);
+  m.material.uniforms.uColor.value.setHex(col);
+  m.material.uniforms.uOp.value=op;
+}
+function dash(x0,y0,x1,y1,w,col,op,n){
+  n=n||12;
+  var dx=(x1-x0)/n, dy=(y1-y0)/n;
+  for(var i=0;i<n;i+=2) seg(x0+dx*i,y0+dy*i,x0+dx*(i+0.9),y0+dy*(i+0.9),w,col,op);
+}
+function arc(cx,cy,r,a0,a1,w,col,op){
+  var n=18;
+  for(var i=0;i<n;i++){
+    var t0=a0+(a1-a0)*(i/n), t1=a0+(a1-a0)*((i+0.92)/n);
+    seg(cx+Math.cos(t0)*r,cy+Math.sin(t0)*r,cx+Math.cos(t1)*r,cy+Math.sin(t1)*r,w,col,op);
+  }
+}
+function dot(x,y,r,col,op){ seg(x-r,y,x+r,y,r*2,col,op); }
+
+/* ───────── 板のなかの光を、そのまま追いかける ─────────
+   面に当たるたびに「どれだけ曲がるか」と「どれだけ跳ね返るか」を計算し、
+   残った明るさで線を描く。全反射が起きれば、外へは一筋も出ない。 */
+function fresnelR(cosi,n1,n2){
+  var eta=n1/n2, s2=eta*eta*(1-cosi*cosi);
+  if(s2>=1) return 1;
+  var cost=Math.sqrt(1-s2);
+  var rs=(n1*cosi-n2*cost)/(n1*cosi+n2*cost);
+  var rp=(n1*cost-n2*cosi)/(n1*cost+n2*cosi);
+  return Math.min(1,(rs*rs+rp*rp)*0.5);
+}
+function slabFaces(hw,hh){
+  return [
+    {a:v2(-hw, hh), b:v2( hw, hh), n:v2(0, 1)},
+    {a:v2( hw, hh), b:v2( hw,-hh), n:v2(1, 0)},
+    {a:v2( hw,-hh), b:v2(-hw,-hh), n:v2(0,-1)},
+    {a:v2(-hw,-hh), b:v2(-hw, hh), n:v2(-1,0)}
+  ];
+}
+function hitSlab(P,D,F){
+  var best=null;
+  for(var i=0;i<4;i++){
+    var h=segHit(P,D,F[i].a,F[i].b);
+    if(h&&(!best||h.t<best.t)) best={t:h.t,p:h.p,n:F[i].n};
+  }
+  return best;
+}
+
+
+/* ═══════════ 場面「映る」：窓ひとつの立体 ═══════════
+   向こう側（街）とこちら側（部屋）を本当に立てて、あいだにガラスを置く。
+   ガラスに映りこむ部屋は、鏡の位置に置いたカメラで描いて貼っている。
+   通る分と跳ね返る分の比は、フレネルの式そのまま。 */
+var g4b=new THREE.Group(); stage.add(g4b); g4b.visible=false;
+var cityG=new THREE.Group();  g4b.add(cityG);
+var cityBuilt=0;
+var roomG=new THREE.Group();  g4b.add(roomG);
+var rigG =new THREE.Group();  g4b.add(rigG);   /* ぜんたい表示のときだけ出す印 */
+var wallG=new THREE.Group();  g4b.add(wallG);   /* 窓のまわりの壁（室内から見ている感じ） */
+
+var outBright=0.09, outBrightGoal=0.09;
+var OB_MIN=0.02, OB_MAX=9.0;
+var winTheta=16, winThetaGoal=16;
+var wideView=false, wideMix=0;
+var sawThrough=false, sawMirror=false;
+var tintBase=[];      /* 明るさで色を変えるもの */
+
+function regTint(mat,r,g,b,kind){ tintBase.push({m:mat,r:r,g:g,b:b,k:kind}); return mat; }
+
+/* ---- 時間帯 ----
+   外の明るさ（ま夜中 0.02 〜 昼 8.0）を 0〜1 にならしたものを t とする。
+   t ごとに、空・ビルの壁・まどのあかり・もや・地面の色を決めておく。
+   ここに書いた数字は「画面に出る色」そのもの。目のなれ（露出）を通したあとの値。 */
+var todT=0, cityApp=0.1, roomApp=0.3;
+function todFrom(ob){
+  var t=Math.log(Math.max(ob,0.015)/0.02)/Math.log(8.0/0.02);
+  return Math.max(0,Math.min(1,t));
+}
+var TOD=[
+ {t:0.00,sky:[0.0040,0.0050,0.0125],hor:[0.0100,0.0110,0.0200],body:[0.0020,0.0022,0.0035],win:1.00,
+         haze:[0.020,0.024,0.046],grd:[0.0040,0.0050,0.0090],star:1.00},
+ {t:0.26,sky:[0.0100,0.0130,0.0280],hor:[0.0400,0.0360,0.0400],body:[0.0048,0.0050,0.0072],win:1.00,
+         haze:[0.070,0.064,0.072],grd:[0.0100,0.0110,0.0160],star:0.80},
+ {t:0.45,sky:[0.050,0.064,0.160],hor:[0.330,0.165,0.120],body:[0.042,0.036,0.042],win:0.88,
+         haze:[0.330,0.210,0.170],grd:[0.036,0.032,0.036],star:0.25},
+ {t:0.58,sky:[0.150,0.210,0.440],hor:[0.920,0.480,0.240],body:[0.185,0.158,0.163],win:0.55,
+         haze:[0.84,0.54,0.36],grd:[0.135,0.122,0.126],star:0.00},
+ {t:0.80,sky:[0.480,0.520,0.580],hor:[0.680,0.700,0.740],body:[0.400,0.420,0.450],win:0.14,
+         haze:[0.66,0.68,0.73],grd:[0.280,0.292,0.312],star:0.00},
+ {t:1.00,sky:[0.215,0.430,0.880],hor:[0.700,0.820,0.970],body:[0.640,0.665,0.690],win:0.04,
+         haze:[0.70,0.80,0.92],grd:[0.430,0.440,0.450],star:0.00}];
+function todMix(t){
+  var i=0; while(i<TOD.length-2 && t>TOD[i+1].t) i++;
+  var A=TOD[i],B=TOD[i+1],u=(t-A.t)/(B.t-A.t); u=Math.max(0,Math.min(1,u));
+  u=u*u*(3-2*u);
+  function L3(a,b){ return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u]; }
+  return {sky:L3(A.sky,B.sky),hor:L3(A.hor,B.hor),body:L3(A.body,B.body),
+          haze:L3(A.haze,B.haze),grd:L3(A.grd,B.grd),
+          win:A.win+(B.win-A.win)*u, star:A.star+(B.star-A.star)*u};
+}
+/* 時間帯でいろを変えるもののしまい場所 */
+var cityU={uBody:{value:new THREE.Color(0,0,0)},uWin:{value:1}};
+var skyU ={uTop:{value:new THREE.Color(0,0,0)},uHor:{value:new THREE.Color(0,0,0)},uHorY:{value:0.34}};
+var hazeMat=null, grdMat=null, starMat=null;
+
+/* ---- 窓あかりの並んだ壁 ---- */
+function winTex(seed){
+  var W=48,H=96,c=document.createElement('canvas'); c.width=W; c.height=H;
+  var g=c.getContext('2d');
+  g.fillStyle='#05070c'; g.fillRect(0,0,W,H);
+  var cols=4, rows=14;
+  for(var y=0;y<rows;y++) for(var x=0;x<cols;x++){
+    if(Math.random()>0.34) continue;
+    var warm=Math.random()<0.74;
+    g.fillStyle=warm?'rgba(255,208,140,'+(0.55+Math.random()*0.45)+')'
+                    :'rgba(170,208,255,'+(0.45+Math.random()*0.4)+')';
+    g.fillRect(3.5+x*11, 4.2+y*6.4, 4.4, 2.6);
+  }
+  var tx=new THREE.CanvasTexture(c);
+  tx.wrapS=THREE.RepeatWrapping; tx.wrapT=THREE.RepeatWrapping;
+  return tx;
+}
+function buildCity(){
+  /* 絵のなかの明るい点＝ともっている窓、暗いところ＝ビルの壁。
+     ひとつの絵から両方を取り出して、別々の明るさで出す。
+     こうすると、昼はビルの壁が見えて窓は消え、夜はその逆になる。 */
+  var mats=[];
+  for(var i=0;i<5;i++){
+    mats.push(new THREE.ShaderMaterial({
+      uniforms:{uMap:{value:winTex(i)},uBody:cityU.uBody,uWin:cityU.uWin},
+      vertexShader:'varying vec2 vU; void main(){ vU=uv;'+
+        ' gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader:'uniform sampler2D uMap; uniform vec3 uBody; uniform float uWin;'+
+        ' varying vec2 vU;'+
+        ' void main(){ vec4 c=texture2D(uMap,vU);'+
+        '  float m=max(c.r,max(c.g,c.b));'+
+        '  gl_FragColor=vec4(uBody*(1.0-m)+c.rgb*uWin,1.0); }'
+    }));
+  }
+  /* 1ユニット ≒ 10m。窓から見える距離感になるよう、街はうんと向こうに置く */
+  var rows=[{z:-24, h:[1.1,3.4], w:[1.4,3.0], n:30,sp:3.2},
+            {z:-45, h:[3.2,11.0],w:[2.2,5.0], n:34,sp:6.0},
+            {z:-75, h:[4.5,16.0],w:[3.0,7.0], n:30,sp:9.0},
+            {z:-120,h:[6.0,22.0],w:[4.0,9.0], n:26,sp:14.0},
+            {z:-190,h:[8.0,28.0],w:[5.0,12.0],n:20,sp:22.0}];
+  for(var r=0;r<rows.length;r++){
+    var R=rows[r];
+    for(var j=0;j<R.n;j++){
+      var w=R.w[0]+Math.random()*(R.w[1]-R.w[0]);
+      var h=R.h[0]+Math.random()*(R.h[1]-R.h[0]);
+      var d=w*(0.7+Math.random()*0.6);
+      var bg=new THREE.BoxGeometry(w,h,d);
+      /* テクスチャは材質を共有しているので、くり返し回数は頂点UVに焼きこむ */
+      var uv=bg.attributes.uv, ru=w/1.6, rv=h/4.9;
+      for(var u=0;u<uv.count;u++) uv.setXY(u, uv.getX(u)*ru, uv.getY(u)*rv);
+      var m=new THREE.Mesh(bg,mats[(Math.random()*mats.length)|0]);
+      m.position.set((j-R.n*0.5)*R.sp+(Math.random()-0.5)*R.sp*0.5, -4.0+h*0.5, R.z+(Math.random()-0.5)*R.sp*0.7);
+      cityG.add(m);
+      /* 高いビルの頂点にあかり */
+      if(h>14&&Math.random()<0.7){
+        var bm=regTint(new THREE.MeshBasicMaterial({color:0xff5544}),1,0.33,0.27,'beacon');
+        var bl=new THREE.Mesh(new THREE.SphereGeometry(0.13,8,6),bm);
+        bl.position.set(m.position.x,-4.0+h+0.5,m.position.z);
+        bl.userData.ph=Math.random()*6.3;
+        cityG.add(bl);
+      }
+    }
+  }
+  /* 空：地平線の色から上の色へのグラデーション */
+  var skyM=new THREE.ShaderMaterial({
+    uniforms:skyU, depthWrite:false,
+    vertexShader:'varying float vY; void main(){ vY=uv.y;'+
+      ' gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader:'uniform vec3 uTop; uniform vec3 uHor; uniform float uHorY;'+
+      ' varying float vY;'+
+      ' void main(){ float k=clamp((vY-uHorY)/0.165,0.0,1.0);'+
+      '  gl_FragColor=vec4(mix(uHor,uTop,pow(k,0.62)),1.0); }'
+  });
+  var sky=new THREE.Mesh(new THREE.PlaneGeometry(900,400),skyM);
+  sky.position.set(0,60,-280); cityG.add(sky);
+  /* 地面のもや */
+  var hm=new THREE.MeshBasicMaterial({color:0x2a3c5c,transparent:true,opacity:0.62}); hazeMat=hm;
+  var haze=new THREE.Mesh(new THREE.PlaneGeometry(900,34),hm);
+  haze.position.set(0,-2.6,-150); cityG.add(haze);
+  /* 星 */
+  var stG=new THREE.BufferGeometry(), sp2=[];
+  for(var q=0;q<420;q++) sp2.push((Math.random()-0.5)*800, 20+Math.random()*220, -268-Math.random()*8);
+  stG.setAttribute('position',new THREE.Float32BufferAttribute(sp2,3));
+  var stM=new THREE.PointsMaterial({size:0.95,color:0xcfe2ff,transparent:true,opacity:0.85}); starMat=stM;
+  cityG.add(new THREE.Points(stG,stM));
+}
+
+/* ---- こちら側の部屋（カメラの後ろがわ。ガラスにだけ映る） ---- */
+var roomShell=new THREE.Group();
+function buildRoom(){
+  roomG.add(roomShell);
+  function M(hex,r,g,b){ return regTint(new THREE.MeshBasicMaterial({color:hex,side:THREE.DoubleSide}),r,g,b,'in'); }
+  /* 奥の壁と床 */
+  var wall=new THREE.Mesh(new THREE.PlaneGeometry(26,13),M(0x191419,0.082,0.076,0.082));
+  wall.position.set(0,1.6,15.5); wall.rotation.y=Math.PI; roomShell.add(wall);
+  var floor=new THREE.Mesh(new THREE.PlaneGeometry(30,20),M(0x120f12,0.054,0.049,0.054));
+  floor.position.set(0,-2.9,10.5); floor.rotation.x=-Math.PI*0.5; roomShell.add(floor);
+  /* 吊り下げランプ */
+  var shade=new THREE.Mesh(new THREE.ConeGeometry(0.62,0.52,20,1,true),M(0x2a2420,0.125,0.108,0.096));
+  shade.position.set(-3.6,2.05,3.0); shade.rotation.x=Math.PI; roomG.add(shade);
+  var bulbM=regTint(new THREE.MeshBasicMaterial({color:0xffd9a0,side:THREE.DoubleSide}),1,0.85,0.63,'lamp');
+  var bulb=new THREE.Mesh(new THREE.SphereGeometry(0.2,14,10),bulbM);
+  bulb.position.set(-3.6,1.89,3.0); roomG.add(bulb);
+  var cordM=M(0x3a3430,0.175,0.152,0.141);
+  var cord=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.015,2.4,6),cordM);
+  cord.position.set(-3.6,3.35,3.0); roomG.add(cord);
+  /* ランプの光だまり。ふちが切れないよう、まるくぼかした絵を一枚だけ貼る */
+  var gc=document.createElement('canvas'); gc.width=gc.height=128;
+  var gg=gc.getContext('2d');
+  var rg=gg.createRadialGradient(64,64,0,64,64,64);
+  rg.addColorStop(0,'rgba(255,196,128,0.85)');
+  rg.addColorStop(0.35,'rgba(255,181,112,0.30)');
+  rg.addColorStop(1,'rgba(255,170,100,0)');
+  gg.fillStyle=rg; gg.fillRect(0,0,128,128);
+  var gm=regTint(new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(gc),transparent:true,
+    opacity:0.42,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),1,0.64,0.36,'lamp');
+  var gl=new THREE.Mesh(new THREE.PlaneGeometry(4.4,4.4),gm);
+  gl.position.set(-3.6,1.85,2.98); roomG.add(gl);
+  /* 机 */
+  var top=new THREE.Mesh(new THREE.BoxGeometry(3.4,0.12,1.5),M(0x241c16,0.148,0.115,0.090));
+  top.position.set(-5.2,-0.9,4.3); roomG.add(top);
+  for(var L=0;L<4;L++){
+    var lg2=new THREE.Mesh(new THREE.BoxGeometry(0.13,2.0,0.13),M(0x1b1510,0.108,0.085,0.065));
+    lg2.position.set(-5.2+(L<2?-1.5:1.5),-1.95,4.3+((L%2)?-0.6:0.6)); roomG.add(lg2);
+  }
+  /* 机のうえのコップ */
+  var cup=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.14,0.42,16,1,true),
+    regTint(new THREE.MeshBasicMaterial({color:0x9fc4dd,transparent:true,opacity:0.5,side:THREE.DoubleSide}),0.40,0.50,0.58,'in'));
+  cup.position.set(-6.0,-0.63,4.2); roomG.add(cup);
+  /* 椅子 */
+  var seat=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.1,1.0),M(0x1d1713,0.120,0.096,0.078));
+  seat.position.set(-4.4,-1.5,5.2); roomG.add(seat);
+  var back=new THREE.Mesh(new THREE.BoxGeometry(1.0,1.2,0.1),M(0x1d1713,0.120,0.096,0.078));
+  back.position.set(-4.4,-0.95,5.7); roomG.add(back);
+  /* 奥の戸口のあかり */
+  var doorM=regTint(new THREE.MeshBasicMaterial({color:0xffb978,transparent:true,opacity:0.20,
+    blending:THREE.AdditiveBlending,depthWrite:false}),1,0.66,0.40,'lamp');
+  var door=new THREE.Mesh(new THREE.PlaneGeometry(1.1,3.0),doorM);
+  door.position.set(5.6,0.1,15.3); door.rotation.y=Math.PI; roomG.add(door);
+  /* 天井と左右の壁。これが無いと、ガラスを寝かせたとき
+     跳ね返る先に何も無くて、まっ黒になってしまう */
+  var cm=M(0x16121a,0.068,0.062,0.068);
+  var ceil=new THREE.Mesh(new THREE.PlaneGeometry(30,20),cm);
+  ceil.position.set(0,3.4,10.5); ceil.rotation.x=Math.PI*0.5; roomShell.add(ceil);
+  var sm=M(0x171319,0.074,0.067,0.074);
+  for(var W2=0;W2<2;W2++){
+    var sw=new THREE.Mesh(new THREE.PlaneGeometry(20,6.4),sm);
+    sw.position.set(W2?13:-13,0.25,10.5);
+    sw.rotation.y=W2?-Math.PI*0.5:Math.PI*0.5;
+    roomShell.add(sw);
+  }
+
+}
+
+/* ---- 窓そのもの ---- */
+var rtIn=new THREE.WebGLRenderTarget(1024,1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+var mirCam=new THREE.PerspectiveCamera(40,1,0.1,1400);
+var MIRM=new THREE.Matrix4();
+var PANE_W=5.0, PANE_H=3.2;
+var PANE_VS=[
+'varying vec4 vSP;',
+'void main(){ vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.0); vSP=p; gl_Position=p; }'
+].join('\n');
+var PANE_FS=[
+'varying vec4 vSP;',
+'uniform sampler2D uRefl; uniform float uR; uniform float uExpo; uniform float uTintR;',
+'void main(){',
+' vec2 uv=(vSP.xy/vSP.w)*0.5+0.5;',
+' vec3 refl=texture2D(uRefl,uv).rgb;',
+' float R=clamp(uR,0.0,1.0);',
+' gl_FragColor=vec4(refl*R*uTintR, R);',   /* 先に R を掛けておく（乗算済みアルファ） */
+'}'].join('\n');
+var paneMat=new THREE.ShaderMaterial({
+  uniforms:{uRefl:{value:rtIn.texture},uR:{value:0.042},uExpo:{value:1},uTintR:{value:8.0}},
+  vertexShader:PANE_VS, fragmentShader:PANE_FS,
+  transparent:true, depthWrite:false,
+  /* 通る光はきっちり (1-R)。跳ね返る分は掛け算ずみなので、そのまま足す。
+     ふつうの合成だと 8bit の画面で頭打ちになって、映る像が出てこない。 */
+  blending:THREE.CustomBlending,
+  blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
+  blendEquation:THREE.AddEquation
+});
+var winPane=new THREE.Mesh(new THREE.PlaneGeometry(PANE_W,PANE_H),paneMat);
+winPane.renderOrder=30;
+g4b.add(winPane);
+/* 窓枠 */
+var winFrame=new THREE.Group();
+(function(){
+  var fm=new THREE.MeshBasicMaterial({color:0x151c26});
+  regTint(fm,0.055,0.062,0.078,'in');
+  var W=PANE_W+0.34,H=PANE_H+0.34,t=0.17;
+  var P4=[[0,H*0.5-t*0.5,W,t],[0,-H*0.5+t*0.5,W,t],[-W*0.5+t*0.5,0,t,H],[W*0.5-t*0.5,0,t,H],[0,0,t*0.5,H]];
+  for(var i=0;i<P4.length;i++){
+    var p=P4[i];
+    var m=new THREE.Mesh(new THREE.BoxGeometry(p[2],p[3],0.16),fm);
+    m.position.set(p[0],p[1],0);
+    winFrame.add(m);
+  }
+})();
+g4b.add(winFrame);
+
+/* ---- 窓のまわりの壁。これが無いと、窓の外にも街が見えてしまう ---- */
+(function(){
+  var wm=regTint(new THREE.MeshBasicMaterial({color:0x0b0a0d}),0.048,0.043,0.048,'in');
+  var W=PANE_W+0.34, H=PANE_H+0.34, B=40;
+  var parts=[[0,(H*0.5+B*0.5),B*2,B],[0,-(H*0.5+B*0.5),B*2,B],
+             [-(W*0.5+B*0.5),0,B,B*2],[(W*0.5+B*0.5),0,B,B*2]];
+  for(var i=0;i<parts.length;i++){
+    var p=parts[i];
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(p[2],p[3]),wm);
+    m.position.set(p[0],p[1],0.06);
+    wallG.add(m);
+  }
+})();
+
+/* ---- 街の足もと ---- */
+(function(){
+  var gm=new THREE.MeshBasicMaterial({color:0x0a1120}); grdMat=gm;
+  var gp=new THREE.Mesh(new THREE.PlaneGeometry(1000,700),gm);
+  gp.rotation.x=-Math.PI*0.5; gp.position.set(0,-4.05,-200);
+  cityG.add(gp);
+})();
+
+/* ---- ぜんたい表示のときに出す印（目・光の道すじ） ---- */
+var eyeDot=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10),
+  new THREE.MeshBasicMaterial({color:0xbfe4ff}));
+rigG.add(eyeDot);
+function rayLine(col){
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0, 0,0,0],3));
+  var m=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:0.75});
+  var l=new THREE.Line(g,m); rigG.add(l); return l;
+}
+var rayCity=rayLine(0x9fd8f5), rayRoom=rayLine(0xffc08a);
+function setLine(l,a,b){
+  var p=l.geometry.attributes.position.array;
+  p[0]=a.x;p[1]=a.y;p[2]=a.z; p[3]=b.x;p[4]=b.y;p[5]=b.z;
+  l.geometry.attributes.position.needsUpdate=true;
+}
+
+function winR(){ return fresnelR(Math.cos(winTheta*Math.PI/180),1,N_D); }
+
+/* 明るさに合わせて、外の色と露出を決める */
+function applyBright(){
+  var expo=1.25/(0.26+outBright);
+  todT=todFrom(outBright);
+  var P=todMix(todT);
+  /* 外がわ：時間帯の色をそのまま使う */
+  cityU.uBody.value.setRGB(P.body[0],P.body[1],P.body[2]);
+  cityU.uWin.value=P.win;
+  skyU.uTop.value.setRGB(P.sky[0],P.sky[1],P.sky[2]);
+  skyU.uHor.value.setRGB(P.hor[0],P.hor[1],P.hor[2]);
+  if(hazeMat){ hazeMat.color.setRGB(P.haze[0],P.haze[1],P.haze[2]); hazeMat.opacity=0.30+0.42*todT; }
+  if(grdMat)  grdMat.color.setRGB(P.grd[0],P.grd[1],P.grd[2]);
+  if(starMat) starMat.opacity=0.85*P.star;
+  /* 内がわ：部屋のあかりは変わらない。変わるのは目のなれかた */
+  /* 昼は窓から光が入るので、部屋の中もそれなりに明るい */
+  var inK=(1+2.2*outBright)*expo/1.2;
+  for(var i=0;i<tintBase.length;i++){
+    var T=tintBase[i],k=inK;
+    if(T.k==='beacon') k=expo*0.9*(1.0-0.75*todT);
+    else if(T.k==='lamp') k=expo;   /* ランプ自体の明るさは変わらない */
+    var mx=Math.max(T.r,Math.max(T.g,T.b))*k;
+    if(mx>1.0) k*=1.0/mx;
+    T.m.color.setRGB(T.r*k,T.g*k,T.b*k);
+  }
+  /* 「透ける／映る」の判定に使う、見かけの明るさ */
+  cityApp=P.body[1]*0.62+P.win*0.115;
+  roomApp=0.085*inK*8.0;   /* ガラスに映る像の見えぐあい */
+  paneMat.uniforms.uExpo.value=expo;
+}
+
+/* 鏡の位置にカメラを置いて、部屋だけ描く */
+var _n3=new THREE.Vector3(), _p3=new THREE.Vector3(), _q3=new THREE.Quaternion();
+var _f3=new THREE.Vector3(), _u3=new THREE.Vector3();
+function renderReflection(){
+  /* 鏡像カメラ。位置と向きを別々に折り返すと左右が裏返ってしまうので、
+     カメラの姿勢ごと「鏡の行列」で折り返す。 */
+  winPane.getWorldQuaternion(_q3);
+  _n3.set(0,0,1).applyQuaternion(_q3).normalize();
+  winPane.getWorldPosition(_p3);
+  var d=-_n3.dot(_p3);
+  /* 平面 n·x + d = 0 についての鏡映行列 */
+  var n=_n3, e=MIRM.elements;
+  e[0]=1-2*n.x*n.x; e[4]=-2*n.x*n.y;  e[8] =-2*n.x*n.z;  e[12]=-2*n.x*d;
+  e[1]=-2*n.y*n.x;  e[5]=1-2*n.y*n.y; e[9] =-2*n.y*n.z;  e[13]=-2*n.y*d;
+  e[2]=-2*n.z*n.x;  e[6]=-2*n.z*n.y;  e[10]=1-2*n.z*n.z; e[14]=-2*n.z*d;
+  e[3]=0; e[7]=0; e[11]=0; e[15]=1;
+  camera.updateMatrixWorld();
+  mirCam.matrixAutoUpdate=false; mirCam.matrixWorldNeedsUpdate=false;
+  mirCam.matrixWorld.multiplyMatrices(MIRM,camera.matrixWorld);
+  mirCam.matrix.copy(mirCam.matrixWorld);
+  mirCam.projectionMatrix.copy(camera.projectionMatrix);
+  mirCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+  var cv=cityG.visible, rv=roomG.visible, gv=rigG.visible, pv=winPane.visible, fv=winFrame.visible;
+  var wv=wallG.visible;
+  cityG.visible=false; rigG.visible=false; winPane.visible=false; winFrame.visible=false;
+  wallG.visible=false; roomG.visible=true;
+  var sv=stage.visible; stage.visible=true;
+  renderer.setRenderTarget(rtIn);
+  renderer.setClearColor(0x000000,1);
+  renderer.clear();
+  renderer.render(scene,mirCam);
+  renderer.setRenderTarget(null);
+  cityG.visible=cv; roomG.visible=rv; rigG.visible=gv; winPane.visible=pv; winFrame.visible=fv;
+  wallG.visible=wv;
+  stage.visible=sv;
+}
+
+/* ---- 場面1・2：厚板 ---- */
+var BX=2.7, BY=1.35, BZ=1.0;
+var BTOP=BY*0.5, BBOT=-BY*0.5;
+var g12=new THREE.Group(); stage.add(g12); g12.visible=false;
+var block=new THREE.Mesh(new THREE.BoxGeometry(BX,BY,BZ),glassMat);
+block.renderOrder=1;
+g12.add(block);
+
+/* ---- 場面2：光ファイバー ---- */
+var gFib=new THREE.Group(); g12.add(gFib); gFib.visible=false;
+var FIB_PTS=[];
+for(var fi=0;fi<=40;fi++){
+  var u=fi/40;
+  FIB_PTS.push(new THREE.Vector3(-2.5+u*5.0, -1.35+Math.sin(u*Math.PI*1.25)*0.72, 0));
+}
+var fibCurve=new THREE.CatmullRomCurve3(FIB_PTS);
+var FIB_R=0.105;
+var fiber=new THREE.Mesh(new THREE.TubeGeometry(fibCurve,80,FIB_R,14,false),glassMat);
+fiber.renderOrder=1;
+gFib.add(fiber);
+
+/* ---- 場面3：プリズム ---- */
+var g3=new THREE.Group(); stage.add(g3); g3.visible=false;
+var PS=1.85;                        /* 一辺 */
+var PH=PS*Math.sqrt(3)/2;
+var PV=[ v2(0,PH*2/3), v2(-PS/2,-PH/3), v2(PS/2,-PH/3) ];  /* 上・左下・右下 */
+var prismShape=new THREE.Shape();
+prismShape.moveTo(PV[0].x,PV[0].y);
+prismShape.lineTo(PV[1].x,PV[1].y);
+prismShape.lineTo(PV[2].x,PV[2].y);
+prismShape.closePath();
+var prismGeo=new THREE.ExtrudeGeometry(prismShape,{depth:0.95,bevelEnabled:false,steps:1});
+prismGeo.translate(0,0,-0.475);
+var prism=new THREE.Mesh(prismGeo,glassMat);
+prism.renderOrder=1;
+g3.add(prism);
+/* 2枚目のガラス。なぞって回す。さかさまに向いたとき、虹が白にもどる */
+var prism2=new THREE.Mesh(prismGeo.clone(),glassMat);
+prism2.renderOrder=1; prism2.scale.setScalar(0.86);
+g3.add(prism2);
+/* 1色だけ通すすきま板 */
+var slitG=new THREE.Group(); g3.add(slitG);
+var slitMat=new THREE.MeshBasicMaterial({color:0x242a33});
+var slitA=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.1,0.5),slitMat);
+var slitB=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.1,0.5),slitMat);
+slitG.add(slitA); slitG.add(slitB);
+var dsStep=0, p2rot=28, p2rotGoal=28, slitU=0, slitUGoal=0, dsHold=0, dsDone=0;
+var dsSpread=7, SLIT_W=0.034;
+var p1rot=-19.4, p1rotGoal=-19.4, dsC2off=0.52;
+var dsC2=v2(2,0), dsSC=v2(1,0), dsPerp=v2(0,1);
+var dsGrab=null, dsGA=0, dsGV=0;
+/* 画面の指の位置を、z=0 の面の上の座標になおす */
+function ptrWorld(cx,cy){
+  ndc.x=(cx/window.innerWidth)*2-1;
+  ndc.y=-(cy/window.innerHeight)*2+1;
+  ray.setFromCamera(ndc,camera);
+  var d=ray.ray.direction, o=ray.ray.origin;
+  if(Math.abs(d.z)<1e-6) return v2(0,0);
+  var tt=-o.z/d.z;
+  return v2(o.x+d.x*tt, o.y+d.y*tt);
+}
+function wrapPi(a){ while(a>Math.PI)a-=Math.PI*2; while(a<-Math.PI)a+=Math.PI*2; return a; }
+
+/* 三角形のガラスを通りぬける。外から当てた光線 → 出る点と向き */
+function triFaceN(a,b,cx,cy){
+  var fd=vnorm(v2(b.x-a.x,b.y-a.y));
+  var fn=v2(fd.y,-fd.x);
+  var mx=(a.x+b.x)*0.5, my=(a.y+b.y)*0.5;
+  if((mx-cx)*fn.x+(my-cy)*fn.y<0){ fn.x=-fn.x; fn.y=-fn.y; }
+  return fn;
+}
+function triTrace(P0,I,n,V){
+  var cx=(V[0].x+V[1].x+V[2].x)/3, cy=(V[0].y+V[1].y+V[2].y)/3;
+  var E=[[V[0],V[1]],[V[1],V[2]],[V[2],V[0]]];
+  var best=null,bf=null,i,h;
+  for(i=0;i<3;i++){ h=segHit(P0,I,E[i][0],E[i][1]); if(h&&h.t>1e-4&&(!best||h.t<best.t)){best=h;bf=E[i];} }
+  if(!best) return null;
+  var T=refractAt(I,triFaceN(bf[0],bf[1],cx,cy),1,n);
+  if(!T) return null;
+  /* 入った面をもう一度ひろわないよう、すこし内側から探す */
+  var inP=vadd(best.p,vmul(T,2e-4));
+  var b2=null,bf2=null;
+  for(i=0;i<3;i++){ h=segHit(inP,T,E[i][0],E[i][1]); if(h&&h.t>1e-5&&(!b2||h.t<b2.t)){b2=h;bf2=E[i];} }
+  if(!b2) return null;
+  var T2=refractAt(T,triFaceN(bf2[0],bf2[1],cx,cy),n,1);
+  return {ent:best.p, mid:b2.p, out:T2};
+}
+
+/* ---- 場面4：板 ---- */
+var g4=new THREE.Group(); stage.add(g4); g4.visible=false;
+var pane=new THREE.Mesh(new THREE.BoxGeometry(2.55,1.9,0.075),glassMat);
+pane.renderOrder=1;
+g4.add(pane);
+var paneFrame=new THREE.Mesh(
+  new THREE.TorusGeometry(1.0,0.012,6,4),
+  new THREE.MeshBasicMaterial({color:0x6f8798,transparent:true,opacity:0.0})
+);
+paneFrame.visible=false;
+g4.add(paneFrame);
+
+/* ---- 場面「集める」：まるみを変えられるガラス ---- */
+var g6=new THREE.Group(); stage.add(g6); g6.visible=false;
+var LENS_A=0.86;        /* ガラスの半分の高さ */
+var LENS_E=0.10;        /* ふちの厚み */
+var LENS_SX=2.95;       /* スクリーンまでの距離 */
+var lensR=6.0, lensRGoal=6.0, lensBuiltR=-1, lensHold=0, lensDone=0;
+var lensMesh=null;
+
+function lensShape(R){
+  var q=Math.sqrt(Math.max(0.0001,R*R-LENS_A*LENS_A));
+  var cf=-LENS_E*0.5+q, cb=LENS_E*0.5-q;
+  var sh=new THREE.Shape(), i, y, n=26;
+  /* 前の面：下から上へ */
+  for(i=0;i<=n;i++){
+    y=-LENS_A+2*LENS_A*i/n;
+    var x=cf-Math.sqrt(Math.max(0,R*R-y*y));
+    if(i===0) sh.moveTo(x,y); else sh.lineTo(x,y);
+  }
+  /* 後ろの面：上から下へ */
+  for(i=n;i>=0;i--){
+    y=-LENS_A+2*LENS_A*i/n;
+    var x2=cb+Math.sqrt(Math.max(0,R*R-y*y));
+    sh.lineTo(x2,y);
+  }
+  sh.closePath();
+  return sh;
+}
+function buildLens(R){
+  if(lensMesh){ g6.remove(lensMesh); lensMesh.geometry.dispose(); }
+  var g=new THREE.ExtrudeGeometry(lensShape(R),{depth:0.62,bevelEnabled:false,steps:1});
+  g.translate(0,0,-0.31);
+  lensMesh=new THREE.Mesh(g,glassMat);
+  lensMesh.renderOrder=1;
+  g6.add(lensMesh);
+  lensBuiltR=R;
+}
+/* スクリーン */
+var scrMat=new THREE.MeshBasicMaterial({color:0x2b3340,transparent:true,opacity:0.85});
+var lensScr=new THREE.Mesh(new THREE.BoxGeometry(0.07,2.5,0.62),scrMat);
+lensScr.position.set(LENS_SX,0,0); g6.add(lensScr);
+var spotC=document.createElement('canvas'); spotC.width=spotC.height=128;
+(function(){
+  var g=spotC.getContext('2d');
+  var rg=g.createRadialGradient(64,64,0,64,64,64);
+  rg.addColorStop(0,'rgba(255,248,224,1)');
+  rg.addColorStop(0.25,'rgba(255,238,196,0.55)');
+  rg.addColorStop(1,'rgba(255,230,180,0)');
+  g.fillStyle=rg; g.fillRect(0,0,128,128);
+})();
+var spotMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(spotC),
+  transparent:true,opacity:0.0,blending:THREE.AdditiveBlending,depthWrite:false});
+var lensSpot=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),spotMat);
+lensSpot.position.set(LENS_SX-0.05,0,0.33); g6.add(lensSpot);
+
+/* 円との交点。内側から出るときも同じ式でよい */
+function circHit(P0,D,C,R){
+  var ox=P0.x-C.x, oy=P0.y-C.y;
+  var b=ox*D.x+oy*D.y;
+  var c=ox*ox+oy*oy-R*R;
+  var disc=b*b-c;
+  if(disc<0) return null;
+  var sq=Math.sqrt(disc);
+  var t1=-b-sq, t2=-b+sq;
+  var t=(t1>1e-5)?t1:((t2>1e-5)?t2:null);
+  if(t===null) return null;
+  return v2(P0.x+D.x*t,P0.y+D.y*t);
+}
+
+/* ---- 場面5：偏光板にはさむ ---- */
+var g5=new THREE.Group(); stage.add(g5); g5.visible=false;
+/* 奥の光の面。ここから光が来ているのが見えるようにする */
+var peLampM=new THREE.MeshBasicMaterial({color:0x33415c,transparent:true,opacity:0.55});
+var peLamp=new THREE.Mesh(new THREE.PlaneGeometry(4.6,3.3),peLampM);
+peLamp.position.z=-3.1; peLamp.renderOrder=0;
+g5.add(peLamp);
+var peLampG=new THREE.Mesh(new THREE.PlaneGeometry(6.4,4.8),
+  new THREE.MeshBasicMaterial({color:0x2b3a52,transparent:true,opacity:0.18,
+    blending:THREE.AdditiveBlending,depthWrite:false}));
+peLampG.position.z=-3.15; peLampG.renderOrder=0;
+g5.add(peLampG);
+/* まんなかのガラス。偏光板よりひとまわり小さくして、はさまれているのが分かるように */
+var plate=new THREE.Mesh(new THREE.BoxGeometry(1.46,1.06,0.1),glassMat);
+plate.renderOrder=2;
+g5.add(plate);
+/* 板のふちどり。これが無いと「板がそこにある」ことが分からない */
+function peFrame(w,h,col,op){
+  var g=new THREE.Group(), t=0.035;
+  var m=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op});
+  var bars=[[0,h*0.5,w+t,t],[0,-h*0.5,w+t,t],[-w*0.5,0,t,h],[w*0.5,0,t,h]];
+  for(var i=0;i<4;i++){
+    var b=bars[i];
+    var mm=new THREE.Mesh(new THREE.BoxGeometry(b[2],b[3],0.045),m);
+    mm.position.set(b[0],b[1],0); g.add(mm);
+  }
+  return g;
+}
+function polMat(){
+  return new THREE.ShaderMaterial({
+    uniforms:{uAng:{value:0},uDark:{value:0},uOp:{value:0.5}},
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader:[
+      'varying vec2 vUv; uniform float uAng; uniform float uDark; uniform float uOp;',
+      'void main(){',
+      ' vec2 p=vUv-0.5;',
+      ' float c=cos(uAng), s=sin(uAng);',
+      ' float v=p.x*c+p.y*s;',
+      ' float stripe=0.5+0.5*sin(v*54.0);',
+      ' stripe=smoothstep(0.35,0.80,stripe);',
+      ' float edge=smoothstep(0.5,0.47,length(p));',
+      ' float lit=1.0-uDark*0.88;',
+      ' vec3 base=mix(vec3(0.085,0.105,0.140),vec3(0.012,0.015,0.022),uDark);',
+      ' vec3 col=base+vec3(0.26,0.33,0.42)*stripe*0.55*lit;',
+      ' gl_FragColor=vec4(col,(uOp*0.86+stripe*0.22*lit)*edge); }'
+    ].join('\n')
+  });
+}
+var polBackM=polMat(), polFrontM=polMat();
+/* 丸い板にして、まわりに縁をつける。
+   こうすると、回したときに形が変わらず、重なりはいつも full のまま。
+   向きは、すだれの線と縁の印で分かる。 */
+var PR5=1.10;
+var polBack=new THREE.Mesh(new THREE.CircleGeometry(PR5,56),polBackM);
+polBack.position.z=-1.25; polBack.renderOrder=1;
+g5.add(polBack);
+var polFront=new THREE.Mesh(new THREE.CircleGeometry(PR5,56),polFrontM);
+polFront.position.z=1.25; polFront.renderOrder=4;
+g5.add(polFront);
+function peRing(col,op){
+  var g=new THREE.Group();
+  var m=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op});
+  var r=new THREE.Mesh(new THREE.TorusGeometry(PR5+0.025,0.028,8,64),m);
+  g.add(r);
+  /* 向きの印 */
+  var mk=new THREE.Mesh(new THREE.BoxGeometry(0.075,0.21,0.05),m);
+  mk.position.set(0,PR5+0.14,0); g.add(mk);
+  return g;
+}
+var fB=peRing(0x7d93a8,0.75); fB.position.z=-1.25; g5.add(fB);
+var fF=peRing(0x90a6b8,0.62); fF.position.z= 1.25; g5.add(fF);
+var fG=peFrame(1.46,1.06,0xbcd2e2,0.5); fG.position.z=0; g5.add(fG);
+/* 奥から手前へ通っていく光の筋。向きが見えないと順番が分からない */
+var peBeamM=new THREE.MeshBasicMaterial({color:0x9fc4e8,transparent:true,opacity:0.16,
+  blending:THREE.AdditiveBlending,depthWrite:false});
+var peBeam=new THREE.Group(); g5.add(peBeam);
+var BMP=[[-0.46,0.30],[0.42,0.26],[-0.30,-0.32],[0.36,-0.30],[0,0]];
+for(var bi=0;bi<BMP.length;bi++){
+  var bm=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.008,4.2,6),peBeamM);
+  bm.rotation.x=Math.PI*0.5;
+  bm.position.set(BMP[bi][0],BMP[bi][1],-0.9);
+  peBeam.add(bm);
+}
+var peWide=0;   /* 1=斜めから器具を見る 0=正面 */
+/* 2枚目のふちどりは板といっしょに回る */
+var peRotG=new THREE.Group(); g5.add(peRotG);
+peRotG.add(polFront); peRotG.add(fF);
+
+/* ════════════ 6. 音 ════════════ */
+var actx=null, hum=null, humG=null, humF=null;
+function audio(){
+  if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; } }
+  if(actx.state==='suspended') actx.resume();
+  return actx;
+}
+function noiseBuf(a,dur,pw){
+  var n=Math.floor(a.sampleRate*dur), b=a.createBuffer(1,n,a.sampleRate), d=b.getChannelData(0);
+  for(var i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,pw||1.6);
+  return b;
+}
+/* 光のうなり：角度で音色が上がる */
+function humOn(){
+  var a=audio(); if(!a||hum) return;
+  hum=a.createOscillator();
+  hum.type='sine'; hum.frequency.value=120;
+  humF=a.createBiquadFilter(); humF.type='lowpass'; humF.frequency.value=900;
+  humG=a.createGain(); humG.gain.value=0.0;
+  hum.connect(humF); humF.connect(humG); humG.connect(a.destination);
+  hum.start();
+}
+function humOff(){
+  if(!hum) return;
+  try{ humG.gain.setTargetAtTime(0,actx.currentTime,0.15); var h=hum; setTimeout(function(){try{h.stop();}catch(e){}},450); }catch(e){}
+  hum=null; humG=null; humF=null;
+}
+function humSet(v){
+  if(!humG||!actx) return;
+  humG.gain.setTargetAtTime(0.010+v*0.030,actx.currentTime,0.10);
+  hum.frequency.setTargetAtTime(96+v*210,actx.currentTime,0.12);
+}
+function sndPing(f,vol){
+  var a=audio(); if(!a) return;
+  var o=a.createOscillator(), g=a.createGain();
+  o.type='sine'; o.frequency.value=f||1180;
+  g.gain.setValueAtTime(0.0001,a.currentTime);
+  g.gain.exponentialRampToValueAtTime(vol||0.10,a.currentTime+0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.9);
+  o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+1.0);
+}
+function sndSnap(){
+  var a=audio(); if(!a) return;
+  var s=a.createBufferSource(); s.buffer=noiseBuf(a,0.14,2.4);
+  var f=a.createBiquadFilter(); f.type='bandpass'; f.frequency.value=2100; f.Q.value=1.4;
+  var g=a.createGain(); g.gain.value=0.17;
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+}
+function sndSweep(up){
+  var a=audio(); if(!a) return;
+  var o=a.createOscillator(), g=a.createGain();
+  o.type='triangle';
+  o.frequency.setValueAtTime(up?420:1500,a.currentTime);
+  o.frequency.exponentialRampToValueAtTime(up?1600:400,a.currentTime+0.42);
+  g.gain.setValueAtTime(0.0001,a.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.085,a.currentTime+0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.5);
+  o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+0.55);
+}
+function sndChord(){
+  var a=audio(); if(!a) return;
+  var fs=[523.25,659.25,783.99];
+  for(var i=0;i<fs.length;i++){
+    var o=a.createOscillator(), g=a.createGain();
+    o.type='sine'; o.frequency.value=fs[i];
+    var tt=a.currentTime+i*0.05;
+    g.gain.setValueAtTime(0.0001,tt);
+    g.gain.exponentialRampToValueAtTime(0.055,tt+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,tt+1.3);
+    o.connect(g); g.connect(a.destination); o.start(tt); o.stop(tt+1.4);
+  }
+}
+
+/* ════════════ 7. 角度スケールUI ════════════ */
+var markEls=[];
+function tPos(T){ return (T-T_MIN)/(T_MAX-T_MIN); }
+function buildScale(list){
+  for(var i=0;i<markEls.length;i++) elTS.removeChild(markEls[i]);
+  markEls=[];
+  for(var j=0;j<list.length;j++){
+    var d=document.createElement('div');
+    d.className='tmark';
+    d.innerHTML='<b>'+list[j].l+'</b><i></i>';
+    d.style.bottom=(tPos(list[j].t)*100)+'%';
+    d.setAttribute('data-t',list[j].t);
+    elTS.appendChild(d); markEls.push(d);
+  }
+}
+/* 厚さは2mmから60mmまで。桁で効くので対数目盛りにする。 */
+function thPos(mm){
+  var a=Math.log(TH_MIN), b=Math.log(TH_MAX);
+  return Math.max(0,Math.min(1,(Math.log(mm)-a)/(b-a)));
+}
+function thFromPos(p){
+  var a=Math.log(TH_MIN), b=Math.log(TH_MAX);
+  return Math.exp(a+(b-a)*Math.max(0,Math.min(1,p)));
+}
+/* 外の明るさ。夜から昼まで桁で変わるので、対数目盛り。 */
+function obPos(v){
+  var a=Math.log(OB_MIN), b=Math.log(OB_MAX);
+  return Math.max(0,Math.min(1,(Math.log(v)-a)/(b-a)));
+}
+function obFromPos(p){
+  var a=Math.log(OB_MIN), b=Math.log(OB_MAX);
+  return Math.exp(a+(b-a)*Math.max(0,Math.min(1,p)));
+}
+function buildScaleOB(){
+  for(var i=0;i<markEls.length;i++) elTS.removeChild(markEls[i]);
+  markEls=[];
+  var L=[[0.02,'ま夜中'],[0.09,'夜'],[0.5,'夕ぐれ'],[2.5,'くもり'],[8.0,'昼']];
+  for(var j=0;j<L.length;j++){
+    var d=document.createElement('div');
+    d.className='tmark';
+    d.innerHTML='<b>'+L[j][1]+'</b><i></i>';
+    d.style.bottom=(obPos(L[j][0])*100)+'%';
+    elTS.appendChild(d); markEls.push(d);
+  }
+}
+/* まるみ：0% ＝ ほぼ平ら（R=7.4）、100% ＝ いちばんまるい（R=1.4） */
+var RMIN=1.40, RMAX=7.40;
+function rdPos(R){ return Math.max(0,Math.min(1,(RMAX-R)/(RMAX-RMIN))); }
+function rdFromPos(p){ return RMAX-p*(RMAX-RMIN); }
+function buildScaleRound(){
+  for(var i=0;i<markEls.length;i++) elTS.removeChild(markEls[i]);
+  markEls=[];
+  var L=[[RMAX,'ひ ら た い'],[5.90,'25'],[4.40,'50'],[2.90,'75'],[RMIN,'ま る い']];
+  for(var j=0;j<L.length;j++){
+    var d=document.createElement('div');
+    d.className='tmark';
+    d.innerHTML='<b>'+L[j][1]+'</b><i></i>';
+    d.style.bottom=(rdPos(L[j][0])*100)+'%';
+    elTS.appendChild(d); markEls.push(d);
+  }
+}
+function buildScaleTh(){
+  for(var i=0;i<markEls.length;i++) elTS.removeChild(markEls[i]);
+  markEls=[];
+  var L=[[2,'うすい 2'],[5,'窓ガラス 5'],[10,'10'],[20,'20'],[40,'厚板 40'],[60,'60']];
+  for(var j=0;j<L.length;j++){
+    var d=document.createElement('div');
+    d.className='tmark';
+    d.innerHTML='<b>'+L[j][1]+'</b><i></i>';
+    d.style.bottom=(thPos(L[j][0])*100)+'%';
+    elTS.appendChild(d); markEls.push(d);
+  }
+}
+/* つまみ：つかんで上下に動かすと厚さが変わる */
+var elThit=document.getElementById('thit');
+var elKnob=document.getElementById('tknob');
+var elKnobV=document.getElementById('tknobv');
+var elKnobU=document.getElementById('tknobu');
+function updKnob(){
+  elKnobU.style.display=(knobMode==='bright')?'none':'';
+  if(knobMode==='round'){
+    elKnob.style.bottom=(rdPos(lensRGoal)*100)+'%';
+    elKnobV.textContent=Math.round(rdPos(lensRGoal)*100);
+    elKnobU.innerHTML='%';
+    return;
+  }
+  if(knobMode==='bright'){
+    elKnob.style.bottom=(obPos(outBrightGoal)*100)+'%';
+    elKnobV.innerHTML=(outBrightGoal<0.045?'ま夜中':(outBrightGoal<0.22?'夜':(outBrightGoal<1.1?'夕ぐれ':(outBrightGoal<4.5?'くもり':'昼'))));
+  }else{
+    elKnob.style.bottom=(thPos(thickGoal)*100)+'%';
+    elKnobV.textContent=(thickGoal<10?(Math.round(thickGoal*10)/10):Math.round(thickGoal));
+  }
+}
+function knobFromY(cy){
+  var r=elTS.getBoundingClientRect();
+  if(!r.height) return 0;
+  return Math.max(0,Math.min(1,1-(cy-r.top)/r.height));
+}
+var knobMode='thick';
+function knobSetFrom(cy){
+  var p=knobFromY(cy);
+  if(knobMode==='bright') outBrightGoal=obFromPos(p);
+  else if(knobMode==='round') lensRGoal=rdFromPos(p);
+  else thickGoal=thFromPos(p);
+  updKnob();
+}
+function knobDown(cy){
+  if(!knobLive||!playing) return;
+  knobDrag=true; elKnob.classList.add('grab'); audio();
+  knobSetFrom(cy);
+}
+function knobMove(cy){ if(knobDrag&&knobLive) knobSetFrom(cy); }
+function knobUp(){ knobDrag=false; elKnob.classList.remove('grab'); }
+function knobEnable(on,mode){
+  knobMode=mode||'thick';
+  knobLive=!!on;
+  if(on) elTS.classList.add('live'); else elTS.classList.remove('live');
+  updKnob();
+}
+elThit.addEventListener('mousedown',function(e){ knobDown(e.clientY); e.preventDefault(); e.stopPropagation(); });
+elKnob.addEventListener('mousedown',function(e){ knobDown(e.clientY); e.preventDefault(); e.stopPropagation(); });
+window.addEventListener('mousemove',function(e){ knobMove(e.clientY); });
+window.addEventListener('mouseup',knobUp);
+elThit.addEventListener('touchstart',function(e){ if(e.touches[0]) knobDown(e.touches[0].clientY); e.preventDefault(); e.stopPropagation(); },{passive:false});
+elKnob.addEventListener('touchstart',function(e){ if(e.touches[0]) knobDown(e.touches[0].clientY); e.preventDefault(); e.stopPropagation(); },{passive:false});
+window.addEventListener('touchmove',function(e){ if(knobDrag&&e.touches[0]){ knobMove(e.touches[0].clientY); e.preventDefault(); } },{passive:false});
+window.addEventListener('touchend',knobUp);
+window.addEventListener('touchcancel',knobUp);
+
+/* つぎへ（この場面だけ、自分のタイミングで進む） */
+var elTools=document.getElementById('tools');
+var elTNext=document.getElementById('tNext');
+var elTWide=document.getElementById('tWide');
+elTWide.addEventListener('click',function(e){
+  e.preventDefault();
+  wideView=!wideView;
+  elTWide.innerHTML=wideView?'窓 か ら 見 る':'ぜ ん た い を 見 る';
+  sndSnap();
+});
+elTNext.addEventListener('click',function(e){
+  e.preventDefault();
+  var kk=SCENES[sceneIdx].key;
+  if(playing) toReveal();
+});
+
+function updScale(val){
+  var p=Math.max(0,Math.min(1,tPos(val)));
+  elTFill.style.height=(p*100)+'%';
+  elTNow.style.bottom=(p*100)+'%';
+  elTNowV.textContent=Math.round(val*10)/10;
+  for(var i=0;i<markEls.length;i++){
+    var mt=parseFloat(markEls[i].getAttribute('data-t'));
+    if(val>=mt) markEls[i].classList.add('hit');
+    else markEls[i].classList.remove('hit');
+  }
+}
+function setPin(el,wx,wy,dx,dy,html){
+  if(!html){ el.classList.remove('on'); return; }
+  var v=new THREE.Vector3(wx,wy,0);
+  v.project(camera);
+  el.style.left=((v.x*0.5+0.5)*window.innerWidth+(dx||0))+'px';
+  el.style.top=((-v.y*0.5+0.5)*window.innerHeight+(dy||0))+'px';
+  el.innerHTML=html;
+  el.classList.add('on');
+}
+function setMeter(v,alt){
+  var p=Math.round(Math.max(0,Math.min(1,v))*100);
+  elFill.style.width=p+'%';
+  elVal.textContent=p+'%';
+  if(alt) elFill.classList.add('hot'); else elFill.classList.remove('hot');
+}
+
+/* ════════════ 8. 進行 ════════════ */
+function clearStage(){
+  if(typeof knobEnable==='function'){ knobUp(); knobEnable(false); }
+  if(typeof elTools!=='undefined'&&elTools) elTools.classList.remove('on');
+  ang=20; angGoal=20; progress=0; doneTimer=0;
+  pressing=false;
+  sawLow=false; sawHigh=false;
+  crossedC=false; fiberT=0;
+  minDevFound=false; minDevHold=0;
+  polAng=0; pressAmt=0; pressPt=null; peSeen=0;
+
+  g12.visible=false; g3.visible=false; g4.visible=false; g5.visible=false;
+  g4b.visible=false; g6.visible=false; bg.visible=true; sawThrough=false; sawMirror=false;
+  wideView=false; wideMix=0;
+  if(typeof elTWide!=='undefined'&&elTWide) elTWide.style.display='none';
+  gFib.visible=false;
+  pane.rotation.set(0,0,0);
+  U.uMirror.value=0; U.uStress.value=0; U.uStressLoc.value=0;
+  U.uStressPt.value.set(0.5,0.5);
+  deepMat.uniforms.uWarm.value=0;
+  polBackM.uniforms.uDark.value=0; polFrontM.uniforms.uDark.value=0;
+  polBackM.uniforms.uAng.value=0;  polFrontM.uniforms.uAng.value=0;
+  elFill.style.width='0%'; elVal.textContent='0%';
+  elFill.classList.remove('hot');
+  elGauge.classList.remove('on'); elTS.classList.remove('on');
+  elPinA.classList.remove('on'); elPinB.classList.remove('on');
+  elPinC.classList.remove('on');
+  gRow1.classList.remove('warn'); gRow2.classList.remove('warn');
+  beginRays(); endRays();
+  humOff();
+}
+function buildProg(){
+  elProg.innerHTML='';
+  for(var i=0;i<SCENES.length;i++){
+    var d=document.createElement('div');
+    d.className='pdot'+(i===sceneIdx?' now':(i<sceneIdx?' done':''));
+    elProg.appendChild(d);
+  }
+}
+var narrTimers=[];
+function clearNarrTimers(){ for(var i=0;i<narrTimers.length;i++) clearTimeout(narrTimers[i]); narrTimers=[]; }
+function renderNarr(kicker,lines,btnLabel){
+  clearNarrTimers();
+  hideNext();
+  elNarrK.textContent=kicker||'';
+  elNarrK.classList.remove('vis');
+  elNarrL.innerHTML='';
+  elNarrGo.classList.remove('vis');
+  elNarrGo.innerHTML=(btnLabel||'つ づ け る')+'<span>›</span>';
+  narrTimers.push(setTimeout(function(){ elNarrK.classList.add('vis'); },400));
+  for(var i=0;i<lines.length;i++){
+    var raw=lines[i];
+    var txt=(typeof raw==='string')?raw:raw[0];
+    var cls=(typeof raw==='string')?'':' '+raw[1];
+    var dv=document.createElement('div');
+    dv.className='narr-line'+cls;
+    dv.innerHTML=txt;
+    elNarrL.appendChild(dv);
+    (function(node,delay){ narrTimers.push(setTimeout(function(){ node.classList.add('vis'); },delay)); })(dv,900+i*1150);
+  }
+  narrTimers.push(setTimeout(function(){ elNarrGo.classList.add('vis'); },1100+lines.length*1150));
+  elNarr.classList.add('on');
+  elTag.classList.remove('on'); elGuide.classList.remove('on');
+  elMeter.classList.remove('on'); elProg.classList.remove('on');
+  elGauge.classList.remove('on'); elTS.classList.remove('on');
+  elPinA.classList.remove('on'); elPinB.classList.remove('on');
+  elPinC.classList.remove('on');
+}
+function showChapterIntro(){
+  mode='chapter'; playing=false;
+  renderNarr(CHAPTER_INTRO.k, CHAPTER_INTRO.lines, 'は じ め る');
+}
+/* 導入で言ったことを、そのまま画面の指示に引き継ぐ。
+   導入の最後が ['…してみて','sm'] の形のときだけ使い、
+   そうでなければ元の指示文を出す。やることが変わったら setGuide(n)。 */
+function narrInstr(sc){
+  var last=sc.narr[sc.narr.length-1];
+  if(!(last instanceof Array) || last[1]!=='sm') return null;
+  return String(last[0]).replace(/^\s+/,'');
+}
+function guideOf(sc,step){
+  var t=(sc.steps && sc.steps[step]) || null;
+  if(t) return t;
+  if(step===0) return narrInstr(sc) || sc.guide;
+  return null;
+}
+var guideStep=0;
+function setGuide(step){
+  if(step===guideStep) return;
+  var sc=SCENES[sceneIdx]; if(!sc) return;
+  var t=guideOf(sc,step); if(!t) return;
+  guideStep=step;
+  elGuide.style.opacity=0;
+  setTimeout(function(){ elGuide.innerHTML=t; elGuide.style.opacity=''; },420);
+}
+
+
+/* ══════ 導入のあいだ、文のとなりにつまみを見せる ══════ */
+function ghostKnob(){ return document.getElementById('gknob'); }
+function placeGhostKnob(){
+  var g=ghostKnob(), real=document.getElementById('tknob');
+  if(!g) return;
+  var sc=SCENES[sceneIdx];
+  /* つまみを使わない場面では出さない */
+  if(!real || !sc || sc.knob===false || mode!=='narr'){ g.classList.remove('on'); return; }
+  var lines=elNarr.querySelectorAll('.narr-line');
+  var line=lines.length?lines[lines.length-1]:null;
+  if(!line){ g.classList.remove('on'); return; }
+  var r=line.getBoundingClientRect();
+  g.style.transition=''; g.style.opacity='';
+  g.style.left=Math.min(r.right+110, window.innerWidth*0.66)+'px';
+  g.style.top=(window.innerHeight*0.5)+'px';
+  try{ g.querySelector('.kb').style.borderColor=getComputedStyle(real).borderColor; }catch(e){}
+  g.classList.add('on');
+}
+function flyGhostKnob(){
+  var g=ghostKnob();
+  if(!g || !g.classList.contains('on')) return;
+  /* 本物のつまみは、場面が始まってから値に応じて置かれる。
+     その位置が決まってから飛ばさないと、別のところへ着いてしまう。 */
+  setTimeout(function(){
+    var real=document.getElementById('tknob');
+    var x=window.innerWidth*0.93, y=window.innerHeight*0.5;
+    if(real){
+      var rr=real.getBoundingClientRect();
+      if(rr.width>2 && rr.height>2){ x=rr.left+rr.width/2; y=rr.top+rr.height/2; }
+    }
+    g.style.transition='left 1.15s cubic-bezier(.3,.7,.3,1),top 1.15s cubic-bezier(.3,.7,.3,1),opacity .55s ease .75s';
+    g.style.left=x+'px'; g.style.top=y+'px'; g.style.opacity='0';
+    setTimeout(function(){ g.classList.remove('on'); g.style.transition=''; g.style.opacity=''; },1500);
+  },220);
+}
+
+
+/* ══════ 体験は自動で終わらせない。納得したら押してもらう ══════ */
+/* 各章にある「つぎへ」（左下・ガラスの作り）をそのまま使う。
+   自前のボタンは作らない。二つ出ないように、これ一つに寄せる。 */
+function readyNext(){
+  try{
+    var tn=document.getElementById('tNext'); if(!tn) return;
+    var tools=document.getElementById('tools');
+    if(tools) tools.classList.add('on');
+    tn.style.display='';
+  }catch(e){}
+}
+function hideNext(){
+  try{
+    var tn=document.getElementById('tNext');
+    if(tn && tn.getAttribute('data-hide')==='1') tn.style.display='none';
+  }catch(e){}
+}
+
+function showNarration(){
+  if(sceneIdx<0||sceneIdx>=SCENES.length) sceneIdx=0;
+  mode='narr'; playing=false;
+  var sc=SCENES[sceneIdx];
+  renderNarr(sc.narrK, sc.narr, 'つ づ け る');
+  setTimeout(placeGhostKnob, 900+(sc.narr.length-1)*1150);
+}
+
+function startPlay(){
+  if(sceneIdx<0||sceneIdx>=SCENES.length) return;
+  var sc=SCENES[sceneIdx];
+  mode='play'; gen++;
+  hideNext();
+  (function(g){ setTimeout(function(){ if(g===gen && mode==='play') readyNext(); },300); })(gen);
+  flyGhostKnob();
+  elNarr.classList.remove('on');
+  elReveal.classList.remove('on');
+  clearStage();
+  buildProg();
+
+  elTagT.textContent=sc.tagT;
+  guideStep=0; elGuide.style.opacity=''; elGuide.innerHTML=guideOf(sc,0);
+  if(sc.meter) elName.textContent=sc.meter;
+  gU1.innerHTML='&deg;'; gU2.innerHTML='&deg;';
+
+  if(sc.key==='sandbox'){
+    g12.visible=true;
+    buildScaleTh();
+    camGoal.set(0,0,7.6);
+    gK1.textContent='入 射 角'; gK2.textContent='屈 折 角';
+    gU1.innerHTML='&deg;'; gU2.innerHTML='&deg;';
+    gNote.innerHTML='ソーダ石灰ガラス<br>n = 1.518';
+    srcA=Math.PI*0.5+0.62;
+    thick=10; thickGoal=10;
+    knobEnable(true,'thick');
+  }else if(sc.key==='refract'){
+    g12.visible=true;
+    buildScale([{t:0,l:'垂直 0'},{t:90,l:'かすめる 90'}]);
+    camGoal.set(0,0,6.4);
+    gK1.textContent='入 射 角'; gK2.textContent='屈 折 角';
+    gNote.innerHTML='ソーダ石灰ガラス<br>n = 1.518<br>厚さ 10mm の板';
+    angGoal=35; ang=35;
+  }else if(sc.key==='tir'){
+    g12.visible=true;
+    buildScale([{t:THETA_C,l:'臨界角 41.2'}]);
+    camGoal.set(0,-0.15,7.0);
+    gK1.textContent='内 側 の 角 度'; gK2.textContent='外 へ 出 る 光';
+    gU2.innerHTML='%';
+    gNote.innerHTML='光はガラスの中から<br>外へ出ようとしている';
+    angGoal=15; ang=15;
+  }else if(sc.key==='lens'){
+    g6.visible=true;
+    buildScale([]);
+    camGoal.set(-0.05,0,7.3);
+    gK1.textContent='面 の ま る み'; gK2.textContent='焦 点 き ょ り';
+    gU1.innerHTML='%'; gU2.innerHTML='';
+    gNote.innerHTML='平行にそろえた光を<br>一枚のガラスに当てている';
+    lensR=6.6; lensRGoal=6.6; lensHold=0; lensDone=0;
+    buildLens(lensR);
+    buildScaleRound(); knobEnable(true,'round');
+  }else if(sc.key==='disperse'){
+    g3.visible=true;
+    buildScale([]);
+    camGoal.set(1.15,-0.1,8.6);
+    gNote.innerHTML='頂角60&deg; の等辺プリズム 2枚<br>アッベ数 &nu;d &asymp; '+Math.round(ABBE);
+    angGoal=49.4; ang=49.4;     /* 1枚目は最小偏角の向きで固定 */
+    dsStep=0; p2rot=108; p2rotGoal=108; slitU=0; slitUGoal=0; dsHold=0; dsDone=0;
+    p1rot=-19.4; p1rotGoal=-19.4; dsGrab=null; dsSpread=7;
+    prism2.visible=true; slitG.visible=false;
+  }else if(sc.key==='mirror'){
+    g4b.visible=true; bg.visible=false;
+    if(!cityBuilt){ cityBuilt=1; buildCity(); buildRoom(); }
+    buildScaleOB();
+    gK1.textContent='見 る 角 度'; gK2.textContent='跳 ね 返 る 光';
+    gU1.innerHTML='&deg;'; gU2.innerHTML='%';
+    gNote.innerHTML='窓ガラス一枚<br>向こうは街、こちらは部屋';
+    winTheta=16; winThetaGoal=16;
+    outBright=0.09; outBrightGoal=0.09;
+    wideView=false; wideMix=0;
+    elTWide.innerHTML='ぜ ん た い を 見 る';
+    knobEnable(true,'bright');
+    applyBright();
+  }else if(sc.key==='photoelastic'){
+    g5.visible=true;
+    buildScale([{t:90,l:'直交 90'}]);
+    camGoal.set(3.3,1.5,5.4);
+    gK1.textContent='偏 光 板 の 角 度'; gK2.textContent='見 え た 応 力';
+    gU2.innerHTML='';
+    gNote.innerHTML='奥から 偏光板・ガラス・偏光板<br>の順にならんでいる';
+    angGoal=0; ang=0; peWide=1;
+  }
+
+  var myGen=gen;
+  setTimeout(function(){
+    if(myGen!==gen) return;
+    elTag.classList.add('on');
+    if(sc.key==='sandbox'||sc.key==='mirror') elTools.classList.add('on');
+    /* 「ぜんたいを見る」は最後の偏光板の場面のためにとっておく */
+    elProg.classList.add('on');
+    elGuide.classList.add('on');
+    elGauge.classList.add('on');
+    elTS.classList.add('on');
+    if(sc.meter) elMeter.classList.add('on');
+    playing=true;
+    humOn();
+  },900);
+}
+
+function toReveal(){
+  try{ var _tl=document.getElementById('tools'); if(_tl) _tl.classList.remove('on'); }catch(e){}
+  if(mode==='reveal') return;
+  mode='reveal'; playing=false; humOff();
+  elTag.classList.remove('on'); elGuide.classList.remove('on');
+  elMeter.classList.remove('on'); elGauge.classList.remove('on');
+  elTS.classList.remove('on');
+  elPinA.classList.remove('on'); elPinB.classList.remove('on');
+  elPinC.classList.remove('on');
+  var rv=SCENES[sceneIdx].rv;
+  elRvK.innerHTML=rv.k; elRvH.innerHTML=rv.h;
+  elRvB.innerHTML=rv.b; elRvS.innerHTML=rv.s;
+  elRvFig.innerHTML=rv.fig||'';
+  elNext.textContent=(DEMO>0)?(embedded?'章 一 覧 へ':'も ど る'):((sceneIdx<SCENES.length-1)?'つ ぎ へ':'お わ り に');
+  elReveal.classList.add('on');
+}
+function toFinale(){
+  mode='reveal'; playing=false; humOff();
+  elRvK.innerHTML=FINALE.k; elRvH.innerHTML=FINALE.h;
+  elRvB.innerHTML=FINALE.b; elRvS.innerHTML=FINALE.s;
+  elRvFig.innerHTML=FINALE.fig||'';
+  elNext.textContent=embedded?'章 一 覧 へ':'は じ め か ら';
+  elReveal.classList.add('on');
+  sceneIdx=-1;
+}
+
+elNarrGo.addEventListener('click',function(){
+  audio();
+  if(mode==='chapter'){ sceneIdx=0; showNarration(); }
+  else startPlay();
+});
+elAgain.addEventListener('click',function(){
+  elReveal.classList.remove('on');
+  setTimeout(startPlay,900);
+});
+elNext.addEventListener('click',function(){
+  elReveal.classList.remove('on');
+  if(DEMO>0){ if(embedded){ try{ parent.postMessage({hari:'done'},'*'); }catch(e){} return; }
+    setTimeout(function(){ sceneIdx=DEMO-1; showNarration(); },900); return; }
+  if(sceneIdx===-1){ if(embedded){ try{ parent.postMessage({hari:'done'},'*'); }catch(e){} return; } sceneIdx=0; setTimeout(showChapterIntro,1000); return; }
+  if(sceneIdx<SCENES.length-1){ sceneIdx++; setTimeout(showNarration,1000); }
+  else setTimeout(toFinale,900);
+});
+
+/* ════════════ 9. 入力 ════════════ */
+var ray=new THREE.Raycaster();
+var ndc=new THREE.Vector2();
+function pick(cx,cy,obj){
+  ndc.x=(cx/window.innerWidth)*2-1;
+  ndc.y=-(cy/window.innerHeight)*2+1;
+  ray.setFromCamera(ndc,camera);
+  var h=ray.intersectObject(obj);
+  return h.length?h[0]:null;
+}
+function onDown(cx,cy){
+  if(!playing) return;
+  audio();
+  if(SCENES[sceneIdx].key==='disperse'){
+    dsGrab=null;
+    var w0=ptrWorld(cx,cy);
+    var hs=(dsStep===1)?(pick(cx,cy,slitA)||pick(cx,cy,slitB)):null;
+    var h2=pick(cx,cy,prism2), h1=pick(cx,cy,prism);
+    if(hs){ dsGrab='slit'; dsGV=slitUGoal;
+      dsGA=(w0.x-dsSC.x)*dsPerp.x+(w0.y-dsSC.y)*dsPerp.y; }
+    else if(h2&&(!h1||h2.distance<=h1.distance)){ dsGrab='p2'; dsGV=p2rotGoal;
+      dsGA=Math.atan2(w0.y-dsC2.y,w0.x-dsC2.x); }
+    else if(h1){ dsGrab='p1'; dsGV=p1rotGoal;
+      dsGA=Math.atan2(w0.y,w0.x); }
+  }
+  pressing=true; ptrX=cx; ptrY=cy;
+  if(SCENES[sceneIdx].key==='sandbox'){
+    srcA=Math.atan2(-(cy-window.innerHeight*0.5), cx-window.innerWidth*0.5);
+    sndSnap();
+  }
+  if(SCENES[sceneIdx].key==='photoelastic'){
+    var h=pick(cx,cy,plate);
+    if(h){
+      var lv=h.point.clone(); plate.worldToLocal(lv);
+      pressPt=v2(lv.x/2.1+0.5, lv.y/1.5+0.5);
+      U.uStressPt.value.set(pressPt.x,pressPt.y);
+      sndSnap();
+    }
+  }
+}
+function onMove(cx,cy){
+  tmx=(cx/window.innerWidth-0.5)*2;
+  tmy=(cy/window.innerHeight-0.5)*2;
+  if(playing && pressing && SCENES[sceneIdx].key==='sandbox'){
+    /* 指のいる向きへ、光源をそのまま持っていく */
+    srcA=Math.atan2(-(cy-window.innerHeight*0.5), cx-window.innerWidth*0.5);
+  }
+  if(playing && pressing && SCENES[sceneIdx].key==='mirror'){
+    /* 横になぞると、窓の前を歩くように視点が動く */
+    winThetaGoal=Math.max(0,Math.min(70,winThetaGoal+(cx-ptrX)/window.innerWidth*150));
+  }
+  if(playing && pressing && SCENES[sceneIdx].key==='disperse' && dsGrab){
+    /* つかんだものだけが動く */
+    var w=ptrWorld(cx,cy);
+    if(dsGrab==='p1'){
+      var a1=Math.atan2(w.y,w.x);
+      p1rotGoal=Math.max(-62,Math.min(16,dsGV+wrapPi(a1-dsGA)*180/Math.PI));
+    }else if(dsGrab==='p2'){
+      var a2=Math.atan2(w.y-dsC2.y,w.x-dsC2.x);
+      p2rotGoal=dsGV+wrapPi(a2-dsGA)*180/Math.PI;
+    }else{
+      var off=(w.x-dsSC.x)*dsPerp.x+(w.y-dsSC.y)*dsPerp.y;
+      slitUGoal=Math.max(-0.42,Math.min(0.42,dsGV+(off-dsGA)));
+    }
+  }
+  if(playing && pressing && SCENES[sceneIdx].key!=='sandbox' && SCENES[sceneIdx].key!=='mirror'
+     && SCENES[sceneIdx].key!=='disperse' && SCENES[sceneIdx].key!=='lens'){
+    var dx=(cx-ptrX)/window.innerWidth;
+    angGoal=Math.max(T_MIN,Math.min(T_MAX,angGoal+dx*150));
+    if(SCENES[sceneIdx].key==='photoelastic'){
+      var h=pick(cx,cy,plate);
+      if(h){
+        var lv=h.point.clone(); plate.worldToLocal(lv);
+        pressPt=v2(lv.x/2.1+0.5, lv.y/1.5+0.5);
+        U.uStressPt.value.set(pressPt.x,pressPt.y);
+      }
+    }
+  }
+  ptrX=cx; ptrY=cy;
+}
+function onUp(){ pressing=false; }
+var view=document.getElementById('view');
+view.addEventListener('mousedown',function(e){ onDown(e.clientX,e.clientY); });
+window.addEventListener('mousemove',function(e){ onMove(e.clientX,e.clientY); });
+window.addEventListener('mouseup',onUp);
+view.addEventListener('touchstart',function(e){
+  if(e.touches.length) onDown(e.touches[0].clientX,e.touches[0].clientY);
+  e.preventDefault();
+},{passive:false});
+window.addEventListener('touchmove',function(e){
+  if(e.touches.length) onMove(e.touches[0].clientX,e.touches[0].clientY);
+  e.preventDefault();
+},{passive:false});
+window.addEventListener('touchend',function(e){ onUp(); e.preventDefault(); },{passive:false});
+window.addEventListener('resize',function(){
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
+
+/* ════════════ 10. 場面ごとの光線追跡 ════════════ */
+var WHITE=0xeaf6ff, NORMC=0x5f7f96, ARCC=0x8fd0f2;
+
+/* ---- 場面1：平行平板の屈折 ---- */
+/* 自由に試す場：光源の位置と板の厚さから、全部を描きなおす */
+function drawSandbox(t){
+  var hw=BX*0.5, hh=(thick/1000*55)*0.5;      /* mm → 画面の大きさ */
+  block.scale.set(1,(thick/1000*55)/BY,1);
+  var F=slabFaces(hw,hh);
+  var S=v2(Math.cos(srcA)*SRC_R, Math.sin(srcA)*SRC_R);
+  var D=vnorm(v2(-S.x,-S.y));                 /* いつも板の中心をねらう */
+
+  /* 光源の印 */
+  dot(S.x,S.y,0.062,WHITE,0.95);
+  arc(S.x,S.y,0.16,0,Math.PI*2,0.012,WHITE,0.35+0.12*Math.sin(t*2.4));
+
+  var e=hitSlab(S,D,F);
+  if(!e){
+    seg(S.x,S.y,S.x+D.x*8,S.y+D.y*8,0.05,WHITE,0.85);
+    sbIn=0; sbOut=0; sbR=0; sbBounce=0; sbTIR=false;
+    return;
+  }
+  seg(S.x,S.y,e.p.x,e.p.y,0.052,WHITE,0.92);
+
+  /* 入るところ：法線・入射角 */
+  var cosi=Math.abs(vdot(D,e.n));
+  sbIn=Math.acos(Math.min(1,cosi))*180/Math.PI;
+  sbR=fresnelR(cosi,1,N_D)*100;
+  sbEx=e.p.x; sbEy=e.p.y;
+  dash(e.p.x-e.n.x*0.62,e.p.y-e.n.y*0.62,e.p.x+e.n.x*0.62,e.p.y+e.n.y*0.62,0.013,NORMC,0.45,10);
+
+  /* はね返って戻る分 */
+  var Rv=reflectAt(D,e.n);
+  seg(e.p.x,e.p.y,e.p.x+Rv.x*1.7,e.p.y+Rv.y*1.7,0.042,WHITE,0.10+sbR/100*0.85);
+
+  var T=refractAt(D,e.n,1,N_D);
+  if(!T){ sbOut=0; sbBounce=0; sbTIR=false; return; }
+  sbOut=Math.acos(Math.min(1,Math.abs(vdot(T,e.n))))*180/Math.PI;
+  /* 法線から屈折光までの角。近いほうの回りかたで描く（一周させない） */
+  var a0=Math.atan2(-e.n.y,-e.n.x), a1=Math.atan2(T.y,T.x);
+  var da=a1-a0; while(da>Math.PI) da-=Math.PI*2; while(da<-Math.PI) da+=Math.PI*2;
+  arc(e.p.x,e.p.y,0.38,a0,a0+da,0.013,ARCC,0.45);
+
+  /* 中を進む。面にぶつかるたび、出る分と跳ね返る分に分かれる。 */
+  var P=e.p, dir=T, power=1-sbR/100, b=0, tir=false, firstExit=null;
+  while(power>0.015 && b<9){
+    var Q=vadd(P,vmul(dir,0.0008));
+    var h=hitSlab(Q,dir,F);
+    if(!h) break;
+    seg(P.x,P.y,h.p.x,h.p.y,0.050,WHITE,0.22+power*0.72);
+    var c2=Math.abs(vdot(dir,h.n));
+    var Rin=fresnelR(c2,N_D,1);
+    var To=refractAt(dir,h.n,N_D,1);
+    if(To){
+      var op=power*(1-Rin);
+      seg(h.p.x,h.p.y,h.p.x+To.x*2.8,h.p.y+To.y*2.8,0.048,WHITE,Math.max(0,op)*0.95);
+      if(!firstExit) firstExit={p:h.p,d:To};
+    }else{
+      tir=true;
+      dot(h.p.x,h.p.y,0.040,0x9fd8f5,0.75);
+    }
+    dir=reflectAt(dir,h.n);
+    P=h.p; power*=Rin; b++;
+  }
+  sbBounce=b; sbTIR=tir;
+  /* 横ずれ（入ってきた線をそのまま伸ばした位置との差） */
+  if(firstExit){
+    var dx=firstExit.p.x-e.p.x, dy=firstExit.p.y-e.p.y;
+    sbShift=Math.abs(dx*(-D.y)+dy*(D.x));
+  }else sbShift=0;
+}
+
+function drawRefract(t){
+  var th=ang;
+  var tr=th*Math.PI/180;
+  var P=v2(-0.45,BTOP);
+  var I=vnorm(v2(Math.sin(tr),-Math.cos(tr)));
+  var Nout=v2(0,1);
+
+  /* 入ってくる光 */
+  var L=3.0;
+  seg(P.x-I.x*L,P.y-I.y*L,P.x,P.y,0.052,WHITE,0.95);
+  /* 法線 */
+  dash(P.x,P.y-0.95,P.x,P.y+1.05,0.016,NORMC,0.55,14);
+  /* 入射角の弧 */
+  arc(P.x,P.y,0.46,Math.PI/2,Math.PI/2+tr,0.013,ARCC,0.5);
+
+  var R1=fresnel(th,1,N_D);
+  /* 表面での反射 */
+  var Rv=reflectAt(I,Nout);
+  seg(P.x,P.y,P.x+Rv.x*2.2,P.y+Rv.y*2.2,0.042,WHITE,0.18+R1*1.4);
+
+  var T=refractAt(I,Nout,1,N_D);
+  if(!T) return 0;
+  var thT=Math.acos(Math.min(1,Math.abs(T.y)))*180/Math.PI;
+  /* 中を進む */
+  var tt=(BBOT-P.y)/T.y;
+  var Q=v2(P.x+T.x*tt, BBOT);
+  var inside=(1-R1);
+  seg(P.x,P.y,Q.x,Q.y,0.050,WHITE,0.42+inside*0.52);
+  /* 屈折角の弧 */
+  arc(P.x,P.y,0.36,-Math.PI/2,Math.atan2(T.y,T.x),0.013,0xffe3a8,0.62);
+
+  /* 裏面から出る */
+  if(Math.abs(Q.x)<BX*0.5){
+    dash(Q.x,Q.y-1.0,Q.x,Q.y+0.9,0.016,NORMC,0.35,12);
+    var T2=refractAt(T,v2(0,-1),N_D,1);
+    if(T2){
+      var R2=fresnel(thT,N_D,1);
+      seg(Q.x,Q.y,Q.x+T2.x*2.6,Q.y+T2.y*2.6,0.050,WHITE,0.88*(1-R2));
+      /* 元の向きの延長（ずれが見えるように） */
+      dash(P.x+I.x*0.2,P.y+I.y*0.2, P.x+I.x*4.2, P.y+I.y*4.2, 0.012, 0x4f7490, 0.42, 22);
+    }
+  }
+  return thT;
+}
+
+/* ---- 場面2：全反射と光ファイバー ---- */
+function drawTIR(t){
+  var th=ang;
+  var tr=th*Math.PI/180;
+  var P=v2(0.15,BTOP);
+  /* 内側から上面へ向かう光 */
+  var I=vnorm(v2(Math.sin(tr),Math.cos(tr)));
+  var S=v2(P.x-I.x*1.5, P.y-I.y*1.5);
+  seg(S.x,S.y,P.x,P.y,0.052,WHITE,0.92);
+  dash(P.x,P.y-1.0,P.x,P.y+1.0,0.016,NORMC,0.55,14);
+  arc(P.x,P.y,0.46,-Math.PI/2,-Math.PI/2-tr,0.013,ARCC,0.5);
+
+  var out=0;
+  var T=refractAt(I,v2(0,1),N_D,1);
+  if(T){
+    var R=fresnel(th,N_D,1);
+    out=(1-R)*100;
+    seg(P.x,P.y,P.x+T.x*2.5,P.y+T.y*2.5,0.050,WHITE,0.10+(1-R)*0.92);
+    arc(P.x,P.y,0.66,Math.PI/2,Math.PI/2-Math.atan2(T.x,T.y),0.013,0xffe3a8,0.55);
+  }
+  /* 反射（全反射なら目いっぱい） */
+  var Rv=reflectAt(I,v2(0,1));
+  var rOp=T?(0.16+fresnel(th,N_D,1)*1.3):1.15;
+  var tt=(BBOT-P.y)/Rv.y;
+  var Q=v2(P.x+Rv.x*tt,BBOT);
+  seg(P.x,P.y,Q.x,Q.y,0.050,WHITE,rOp);
+  if(!T){
+    /* 底でもう一度跳ねる */
+    var Rv2=reflectAt(Rv,v2(0,-1));
+    var t2=(BTOP-Q.y)/Rv2.y;
+    var Q2=v2(Q.x+Rv2.x*t2,BTOP);
+    if(Math.abs(Q2.x)<BX*0.5) seg(Q.x,Q.y,Q2.x,Q2.y,0.050,WHITE,1.0);
+  }
+
+  /* 光ファイバー：臨界角を見つけたあとに現れる */
+  if(fiberT>0.01){
+    gFib.visible=true;
+    var op=Math.min(1,fiberT*0.9);
+    var n=58;
+    var prev=null, side=1, lastBounce=0;
+    for(var i=0;i<=n;i++){
+      var u=i/n;
+      var cp=fibCurve.getPoint(u);
+      /* 中心線に垂直な向き */
+      var tg=fibCurve.getTangent(u);
+      var nx=-tg.y, ny=tg.x;
+      var phase=(u*9.0 - t*0.95);
+      var k=Math.floor(phase);
+      if(k!==lastBounce){ lastBounce=k; side=-side; }
+      var frac=phase-k;
+      var offs=(side>0? (1-frac*2) : (frac*2-1))*FIB_R*0.80;
+      var px2=cp.x+nx*offs, py2=cp.y+ny*offs;
+      if(prev) seg(prev.x,prev.y,px2,py2,0.034,0xbfe8ff,op*0.95,0.72);
+      prev=v2(px2,py2);
+    }
+    /* 入口と出口の光点 */
+    var p0=fibCurve.getPoint(0), p1=fibCurve.getPoint(1);
+    dot(p0.x,p0.y,0.055,0xffffff,op*0.9);
+    dot(p1.x,p1.y,0.062,0xffffff,op*1.1);
+  }
+  return out;
+}
+
+/* ---- 場面3：プリズムの分散 ---- */
+function drawPrism(t){
+  /* 白い光はいつも同じ向きから来る。動かすのはガラスのほう。 */
+  var R1=p1rot*Math.PI/180;
+  var V1=[vrot(PV[0],R1),vrot(PV[1],R1),vrot(PV[2],R1)];
+  prism.rotation.z=R1;
+  var S0=v2(-3.05,0.30), I=v2(1,0);
+
+  /* 実際の赤〜紫の開きは1.4度ほどで画面では見えない。
+     d線のまわりに SPREAD 倍にひろげて描く（計算じたいは実際の値のまま）。 */
+  var SPREAD=dsSpread;
+  function widen(a,ref){ var d=a-ref; while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2; return ref+d*SPREAD; }
+
+  /* 1枚目を通る。入る面も出る面も、三角形まるごとで見つける */
+  var ex=[], refAng=null, entP=null;
+  for(var s=0;s<SPECTRUM.length;s++){
+    var n=nOf(SPECTRUM[s].lam);
+    var tt1=triTrace(S0,I,n,V1);
+    if(!tt1||!tt1.out){ ex.push(null); continue; }
+    if(!entP) entP=tt1.ent;
+    ex.push({p:tt1.mid,d:tt1.out,mid:tt1.mid,n:n,c:SPECTRUM[s].c,lam:SPECTRUM[s].lam});
+    seg(tt1.ent.x,tt1.ent.y,tt1.mid.x,tt1.mid.y,0.040,SPECTRUM[s].c,0.78,0.60+s*0.004);
+  }
+  var refI=3;
+  if(!ex[refI]) { seg(S0.x,S0.y,S0.x+3.0,S0.y,0.052,WHITE,0.95); return null; }
+  seg(S0.x,S0.y,entP.x,entP.y,0.052,WHITE,0.95);
+  refAng=Math.atan2(ex[refI].d.y,ex[refI].d.x);
+  var refDir=v2(Math.cos(refAng),Math.sin(refAng));
+  var devMid=null;
+  (function(){
+    var a1=Math.atan2(I.y,I.x), a2=refAng;
+    var d=Math.abs(a2-a1)*180/Math.PI; if(d>180) d=360-d; devMid=d;
+  })();
+
+  /* 2枚目のガラスの置き場所と向き */
+  var GAP2=(dsStep===1)?2.95:1.62;
+  var C2=vadd(vadd(ex[refI].p,vmul(refDir,GAP2)),vmul(v2(-refDir.y,refDir.x),dsC2off));
+  var rr=p2rot*Math.PI/180;
+  var PS2=0.86;
+  var V2=[vadd(C2,vmul(vrot(PV[0],rr),PS2)),vadd(C2,vmul(vrot(PV[1],rr),PS2)),vadd(C2,vmul(vrot(PV[2],rr),PS2))];
+  prism2.position.set(C2.x,C2.y,0);
+  prism2.rotation.z=rr;
+  prism2.visible=true;
+  dsC2=C2;
+
+  /* すきま板 */
+  var SC=vadd(ex[refI].p,vmul(refDir,1.55));
+  var perp=v2(-refDir.y,refDir.x);
+  var sc2=vadd(SC,vmul(perp,slitU));
+  dsSC=SC; dsPerp=perp;
+  slitG.visible=(dsStep===1);
+  if(dsStep===1){
+    var pa=Math.atan2(perp.y,perp.x);
+    slitA.position.set(sc2.x+perp.x*(SLIT_W+0.55),sc2.y+perp.y*(SLIT_W+0.55),0);
+    slitB.position.set(sc2.x-perp.x*(SLIT_W+0.55),sc2.y-perp.y*(SLIT_W+0.55),0);
+    slitA.rotation.z=pa-Math.PI*0.5; slitB.rotation.z=pa-Math.PI*0.5;
+  }
+
+  /* 色ごとに、2枚目まで引いて、通りぬけさせる */
+  var outAng=[], passed=[], anyIn=false;
+  for(var s=0;s<SPECTRUM.length;s++){
+    var E=ex[s]; if(!E) { outAng.push(null); continue; }
+    var da=widen(Math.atan2(E.d.y,E.d.x),refAng);
+    var dd=v2(Math.cos(da),Math.sin(da));
+    var col=SPECTRUM[s].c, op=(s===refI)?0.9:0.78, z=0.60+s*0.004;
+
+    /* すきま板で止まるか */
+    if(dsStep===1){
+      var hs=segHit(E.p,dd,vadd(sc2,vmul(perp,-6)),vadd(sc2,vmul(perp,6)));
+      if(hs){
+        var off=(hs.p.x-sc2.x)*perp.x+(hs.p.y-sc2.y)*perp.y;
+        if(Math.abs(off)>SLIT_W){
+          seg(E.p.x,E.p.y,hs.p.x,hs.p.y,0.040,col,op*0.85,z);
+          outAng.push(null); continue;
+        }
+      }
+    }
+    passed.push(s);
+
+    /* 2枚目に当たるか */
+    var hit2=null,bf2=null;
+    var EE=[[V2[0],V2[1]],[V2[1],V2[2]],[V2[2],V2[0]]];
+    for(var q=0;q<3;q++){
+      var h2=segHit(E.p,dd,EE[q][0],EE[q][1]);
+      if(h2&&h2.t>1e-4&&(!hit2||h2.t<hit2.t)){ hit2=h2; bf2=EE[q]; }
+    }
+    if(!hit2){
+      seg(E.p.x,E.p.y,E.p.x+dd.x*4.0,E.p.y+dd.y*4.0,0.040,col,op*0.92,z);
+      outAng.push(null); continue;
+    }
+    anyIn=true;
+    seg(E.p.x,E.p.y,hit2.p.x,hit2.p.y,0.040,col,op*0.92,z);
+    /* 中を通る計算は、ほんとうの光線（ひろげる前）で行う。
+       絵では色を7倍にひろげて描いているので、その位置で計算すると
+       はしの色だけ別の面から出てしまう。 */
+    var tt=triTrace(E.p,E.d,E.n,V2);
+    if(!tt||!tt.out){
+      outAng.push(null); continue;
+    }
+    seg(hit2.p.x,hit2.p.y,tt.mid.x,tt.mid.y,0.040,col,op*0.72,z);
+    outAng.push({a:Math.atan2(tt.out.y,tt.out.x),p:tt.mid,c:col,op:op,z:z,s:s});
+  }
+
+  /* 2枚目を出たあと。d線を基準にして、同じ倍率でひろげて描く */
+  var r2=outAng[refI];
+  var sprd=0;
+  if(r2){
+    for(var s=0;s<outAng.length;s++){
+      var O=outAng[s]; if(!O) continue;
+      var d=O.a-r2.a; while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2;
+      sprd=Math.max(sprd,Math.abs(d)*180/Math.PI);
+    }
+    var mx=0,my=0,mc=0;
+    for(var s=0;s<outAng.length;s++){ var O=outAng[s]; if(!O) continue; mx+=O.p.x; my+=O.p.y; mc++; }
+    mx/=mc; my/=mc;
+    var cv=v2(mx+Math.cos(r2.a)*0.52, my+Math.sin(r2.a)*0.52);
+    for(var s=0;s<outAng.length;s++){
+      var O=outAng[s]; if(!O) continue;
+      var oa=widen(O.a,r2.a);
+      seg(O.p.x,O.p.y,cv.x,cv.y,0.040,O.c,O.op*0.92,O.z);
+      seg(cv.x,cv.y,cv.x+Math.cos(oa)*2.0,cv.y+Math.sin(oa)*2.0,0.040,O.c,O.op*0.92,O.z);
+    }
+  }
+  return {dev:devMid, sprd:sprd, pass:passed, anyIn:anyIn, inside:!!r2};
+}
+
+/* ---- 場面「集める」：平行な光を一点へ ---- */
+function drawLens(t){
+  var R=lensR;
+  if(Math.abs(R-lensBuiltR)>0.008) buildLens(R);
+  var q=Math.sqrt(Math.max(0.0001,R*R-LENS_A*LENS_A));
+  var Cf=v2(-LENS_E*0.5+q,0), Cb=v2(LENS_E*0.5-q,0);
+
+  var X0=-3.15;
+  var NR=9, spot=0, cross=null, hit=0;
+  for(var i=0;i<NR;i++){
+    var y=(NR===1)?0:(-LENS_A*0.90+2*LENS_A*0.90*i/(NR-1));
+    var P0=v2(X0,y), D=v2(1,0);
+    var col=0xdce9f7, op=0.80, z=0.6+i*0.002;
+    var e1=circHit(P0,D,Cf,R);
+    if(!e1||Math.abs(e1.y)>LENS_A+0.001){
+      seg(P0.x,P0.y,LENS_SX,y,0.034,col,op*0.5,z);
+      continue;
+    }
+    seg(P0.x,P0.y,e1.x,e1.y,0.034,col,op,z);
+    var n1=vnorm(v2(e1.x-Cf.x,e1.y-Cf.y));
+    var T1=refractAt(D,n1,1,N_D);
+    if(!T1) continue;
+    var e2=circHit(e1,T1,Cb,R);
+    if(!e2||Math.abs(e2.y)>LENS_A+0.001) continue;
+    seg(e1.x,e1.y,e2.x,e2.y,0.034,col,op*0.82,z);
+    var n2=vnorm(v2(e2.x-Cb.x,e2.y-Cb.y));
+    var T2=refractAt(T1,n2,N_D,1);
+    if(!T2) continue;
+    /* スクリーンまで */
+    var tt=(LENS_SX-e2.x)/T2.x;
+    var ys=e2.y+T2.y*tt;
+    seg(e2.x,e2.y,LENS_SX,ys,0.034,col,op*0.92,z);
+    spot=Math.max(spot,Math.abs(ys));
+    hit++;
+    /* 軸と交わる場所。これが実際の焦点 */
+    if(Math.abs(T2.y)>1e-6){
+      var xc=e2.x+T2.x*(-e2.y/T2.y);
+      if(xc>e2.x && (cross===null||Math.abs(y)<0.30)) cross=xc;
+    }
+  }
+  /* スクリーンの光の点 */
+  var tight=Math.max(0,1-spot/0.55);
+  spotMat.opacity=(tight<0.28)?0:Math.pow(tight,2.6)*1.05;
+  lensSpot.visible=(tight>=0.28);
+  lensSpot.scale.setScalar(Math.max(0.16,Math.min(0.95,spot/0.40+0.16)));
+  return {f:cross, spot:spot, tight:tight, hit:hit};
+}
+
+/* ---- 場面4：角度で鏡になる ---- */
+function drawMirror(t){
+  var th=ang;
+  var tr=th*Math.PI/180;
+  var R=fresnel(th,1,N_D);
+  /* 板は Y 軸まわりに回る。視線とのなす角が th になる */
+  pane.rotation.y=tr;
+
+  /* 側に小さな光線図を添える */
+  var ox=-2.35, oy=0.0;
+  var Nn=v2(1,0);
+  var I=vnorm(v2(-Math.cos(tr),-Math.sin(tr)));
+  seg(ox-I.x*1.25,oy-I.y*1.25,ox,oy,0.040,WHITE,0.9);
+  dash(ox-0.75,oy,ox+0.42,oy,0.014,NORMC,0.5,10);
+  var Rv=reflectAt(I,Nn);
+  seg(ox,oy,ox+Rv.x*1.25,oy+Rv.y*1.25,0.040,WHITE,0.12+R*1.5);
+  var T=refractAt(I,Nn,1,N_D);
+  if(T) seg(ox,oy,ox+T.x*1.0,oy+T.y*1.0,0.040,WHITE,0.92*(1-R));
+  arc(ox,oy,0.33,0,tr,0.012,ARCC,0.45);
+
+  U.uMirror.value+=(R*1.0-U.uMirror.value)*0.12;
+  return R*100;
+}
+
+/* ---- 場面5：光弾性 ---- */
+function drawPE(t){
+  polAng=ang;
+  var cross=Math.abs(Math.sin(polAng*Math.PI/180));   /* 0=平行 1=直交 */
+  /* すだれの向きだけでなく、板そのものを回す。そのほうが何をしているか分かる */
+  peRotG.rotation.z=polAng*Math.PI/180;
+  polFrontM.uniforms.uAng.value=0;
+  polBackM.uniforms.uAng.value=0;
+  polFrontM.uniforms.uDark.value=cross;
+  polBackM.uniforms.uDark.value=cross*0.6;
+  deepMat.uniforms.uWarm.value+=(cross*0.95-deepMat.uniforms.uWarm.value)*0.06;
+
+  /* フチの残留応力＋押した点 */
+  U.uStress.value+=(cross*0.55-U.uStress.value)*0.09;
+  var want=(pressing&&pressPt)?1.0:0.0;
+  pressAmt+=(want-pressAmt)*(want>0?0.10:0.045);
+  U.uStressLoc.value+=(pressAmt*cross*1.15-U.uStressLoc.value)*0.10;
+
+  /* 通ってくる光の筋。直交に近づくほど細く、暗くなる */
+  peBeamM.opacity=0.04+(1-cross)*0.17;
+  peLampM.opacity=0.34+(1-cross)*0.26;
+
+  return cross*(0.35+pressAmt*0.65);
+}
+
+/* ════════════ 11. ステップ ════════════ */
+function stepScene(dt,t){
+  if(!playing) return;
+  var k=SCENES[sceneIdx].key;
+  ang+=(angGoal-ang)*Math.min(1,dt*6.0);
+  humSet(ang/90);
+  beginRays();
+
+  if(k==='sandbox'){
+    thick+=(thickGoal-thick)*Math.min(1,dt*7);
+    drawSandbox(t);
+    gV1.textContent=Math.round(sbIn*10)/10;
+    gV2.textContent=Math.round(sbOut*10)/10;
+    gRow2.className='row'+(sbTIR?' warn':'');
+    elName.textContent='板 の 厚 さ  '+(thick<10?(Math.round(thick*10)/10):Math.round(thick))+' mm';
+    setMeter(thPos(thick));
+    setPin(elPinA,sbEx,sbEy,0,-58, sbIn<6
+      ? '<em>まっすぐ入ると、曲がらない</em>'
+      : (sbTIR
+        ? '<em>中で跳ね返っている</em><br>この角度では、横の面から出られない'
+        : (sbIn>72
+          ? '<em>かすめる角度</em><br>それでも中は41.2&deg;までしか曲がらない'
+          : '<em>'+Math.round(sbR)+'% が表面ではね返り</em><br>残りが中へ入っていく')));
+    setPin(elPinB,0,-(thick/1000*55)*0.5-0.1,0,46, (!sbTIR&&thick>18)
+      ? '<em>厚いほど、横へのずれが大きい</em>' : '');
+  }
+
+  if(k==='refract'){
+    updScale(ang);
+    var thT=drawRefract(t);
+    gV1.textContent=Math.round(ang*10)/10;
+    gV2.textContent=Math.round(thT*10)/10;
+    gRow2.className='row'+(thT>39?' warn':'');
+    if(ang<12) sawLow=true;
+    if(ang>72) sawHigh=true;
+    setPin(elPinA,-1.55,1.05,0,-30, ang<12
+      ? '<em>垂直にちかい</em><br>ほとんど曲がらない'
+      : (ang>72?'<em>かすめる角度</em><br>それでも中は41.2&deg;まで':'空気の中'));
+    setPin(elPinB,0.55,-0.95,0,46, thT>39
+      ? '<em>屈折角は41.2&deg;で止まる</em><br>どれだけ寝かせても<br>これ以上は曲がらない'
+      : 'ガラスの中');
+    var pr=(sawLow?0.5:0)+(sawHigh?0.5:0);
+    progress=Math.max(progress,pr);
+    setMeter(progress);
+    elName.textContent='垂 直 と か す め  '+Math.round(pr*2)+' / 2';
+    if(sawLow&&sawHigh){
+      doneTimer+=dt;
+      if(doneTimer>1.6) readyNext();
+    }
+  }
+
+  if(k==='tir'){
+    updScale(ang);
+    var out=drawTIR(t);
+    gV1.textContent=Math.round(ang*10)/10;
+    gV2.textContent=(out<0.05?'0':(Math.round(out*10)/10));
+    gRow2.className='row'+(out<0.05?' warn':'');
+    if(ang>=THETA_C && !crossedC){
+      crossedC=true; sndSweep(false); sndPing(760,0.12);
+    }
+    if(crossedC) fiberT=Math.min(1,fiberT+dt*0.55);
+    setPin(elPinA,0.15,1.05,0,-34, ang<THETA_C-2
+      ? 'まだ出られる<br><em>'+Math.round(out)+'% が外へ</em>'
+      : (ang<THETA_C+1?'<em>ちょうど臨界角</em><br>41.2&deg;':'<em>もう出られない</em><br>100% 反射している'));
+    if(fiberT>0.2) setPin(elPinB,0,-1.95,0,52,'<em>光ファイバー</em><br>曲がっていても<br>全反射で漏れない');
+    else setPin(elPinB,0,0,0,0,'');
+    progress=Math.max(progress,crossedC?1:Math.min(0.95,ang/THETA_C*0.9));
+    setMeter(progress,crossedC);
+    if(fiberT>=1){
+      doneTimer+=dt;
+      if(doneTimer>2.4) readyNext();
+    }
+  }
+
+  if(k==='lens'){
+    lensR+=(lensRGoal-lensR)*Math.min(1,dt*5.0);
+    var L=drawLens(t);
+    gV1.textContent=Math.round((7.5-lensR)/6.15*100);
+    gV2.textContent=(L.f!=null)?(Math.round(L.f*100)/100):'\u2014';
+    var okL=(L.spot<0.075&&L.hit>6);
+    gRow2.className='row'+(okL?' warn':'');
+    setPin(elPinA,-2.2,1.02,0,-22,'<em>平行な光</em><br>まっすぐ来ている');
+    setPin(elPinB,LENS_SX,-1.45,-34,26, okL
+      ? '<em>一点に集まった</em><br>眼鏡も望遠鏡もカメラも<br>やっているのはこれ'
+      : ((L.f!=null&&L.f<LENS_SX) ? '手前で交わっている<br>まるみをゆるめる'
+                                  : 'まだ先で交わる<br>もっとまるく'));
+    if(okL){
+      lensHold+=dt;
+      if(lensHold>1.0&&!lensDone){ lensDone=1; sndChord(); }
+    }else{ lensHold=Math.max(0,lensHold-dt*0.8); }
+    progress=Math.max(progress,Math.min(1,lensHold/1.0));
+    setMeter(progress,okL);
+    elName.textContent=okL?'合 っ て い る':'ま る み';
+    updKnob();
+    if(lensDone){
+      doneTimer+=dt;
+      if(doneTimer>2.0) readyNext();
+    }
+  }
+
+  if(k==='disperse'){
+    p1rot+=(p1rotGoal-p1rot)*Math.min(1,dt*5.0);
+    p2rot+=(p2rotGoal-p2rot)*Math.min(1,dt*5.0);
+    slitU+=(slitUGoal-slitU)*Math.min(1,dt*6.0);
+    dsSpread+=((dsStep===1?14:7)-dsSpread)*Math.min(1,dt*2.2);
+    camGoal.set(dsStep===1?2.00:1.30,dsStep===1?-0.70:-0.25,dsStep===1?10.8:9.3);
+    var pr=drawPrism(t);
+    var COLN=['赤','だいだい','黄','黄みどり','みどり','青','すみれ'];
+
+    if(dsStep===0){
+      /* ①分かれた虹を、2枚目のガラスで白にもどす */
+      var ok=(pr && pr.inside && pr.sprd<0.16);
+      gK1.textContent='2 枚 目 の 向 き'; gK2.textContent='色 の ひ ら き';
+      gU1.innerHTML='&deg;'; gU2.innerHTML='&deg;';
+      gV1.textContent=Math.round(((p2rot%360)+360)%360);
+      gV2.textContent=(pr&&pr.inside)?(Math.round(Math.min(9.99,pr.sprd)*100)/100):'—';
+      gRow2.className='row'+(ok?' warn':'');
+      setPin(elPinA,-1.95,1.05,0,-18,'<em>白い光</em><br>ここでは一本');
+      setPin(elPinB,1.15,-1.15,0,26, ok
+        ? '<em>また白にもどった</em><br>色は増えても減ってもいない'
+        : (pr&&pr.inside ? 'まだ色が開いている' : '2枚目に当ててみる'));
+      if(ok){
+        dsHold+=dt;
+        if(dsHold>0.8){
+          dsStep=1; dsHold=0; sndChord(); slitUGoal=0.20; slitU=0.20;
+          elGuide.innerHTML='すきま板をつかんで 動かし 1色だけ通す';
+        }
+      }else{ dsHold=Math.max(0,dsHold-dt*0.8); }
+      progress=Math.max(progress,Math.min(0.5,dsHold/0.8*0.5));
+      setMeter(progress,ok);
+      elName.textContent='白 に も ど す';
+    }else{
+      /* ②その白から、1色だけ抜き出す */
+      var one=(pr && pr.pass.length===1);
+      var cn=one?COLN[pr.pass[0]]:'';
+      var lam=one?SPECTRUM[pr.pass[0]].lam:0;
+      gK1.textContent='取 り 出 し た 波 長'; gK2.textContent='そ の 色 の 屈 折 率';
+      gU1.innerHTML='nm'; gU2.innerHTML='';
+      gV1.textContent=one?lam:'—';
+      gV2.textContent=one?(Math.round(nOf(lam)*1000)/1000):(pr&&pr.pass.length?'まざっている':'—');
+      gRow2.className='row'+(one?' warn':'');
+      setPin(elPinA,1.35,0.78,0,-18,'<em>すきま板</em><br>つかんで動かす');
+      setPin(elPinB,1.6,-1.2,0,26, one
+        ? '<em>'+cn+'だけ</em><br>2枚目を通しても<br>これ以上は分かれない'
+        : (pr&&pr.pass.length ? 'まだ何色か通っている' : 'すきまが色の間にある<br>どの色も通っていない'));
+      if(one){
+        dsHold+=dt;
+        if(dsHold>1.0 && !dsDone){ dsDone=1; sndChord(); }
+      }else{ dsHold=Math.max(0,dsHold-dt*0.8); }
+      progress=Math.max(progress,0.5+Math.min(0.5,dsHold/1.0*0.5));
+      setMeter(progress,one);
+      elName.textContent='1 色 を 取 り 出 す';
+      if(dsDone){
+        doneTimer+=dt;
+        if(doneTimer>1.9) readyNext();
+      }
+    }
+  }
+
+  if(k==='mirror'){
+    winTheta+=(winThetaGoal-winTheta)*Math.min(1,dt*5.0);
+    outBright+=(outBrightGoal-outBright)*Math.min(1,dt*4.0);
+    wideMix+=((wideView?1:0)-wideMix)*Math.min(1,dt*3.2);
+    applyBright();
+    var R4=winR();
+    paneMat.uniforms.uR.value=R4;
+
+    /* 視点：窓の前を回りこむ／引いてぜんたいを見る */
+    var th=winTheta*Math.PI/180, dd=9.2;
+    var nx=Math.sin(th)*dd, nz=Math.cos(th)*dd;
+    var wx=19.0, wy=9.5, wz=17.5;
+    camGoal.set(nx+(wx-nx)*wideMix, 0.15+(wy-0.15)*wideMix, nz+(wz-nz)*wideMix);
+    camTarget.set(0,0+0.9*wideMix,0+4.0*wideMix);
+
+    /* ぜんたい表示のときだけ、部屋と光の道すじを出す */
+    roomG.visible=true;
+    wallG.visible=wideMix<0.35;
+    rigG.visible=wideMix>0.25;
+    if(rigG.visible){
+      var eye=new THREE.Vector3(Math.sin(th)*dd,0.15,Math.cos(th)*dd);
+      eyeDot.position.copy(eye);
+      setLine(rayCity,eye,new THREE.Vector3(-Math.sin(th)*dd*1.9,1.4,-18));
+      setLine(rayRoom,eye,new THREE.Vector3(-1.9,2.14,12.2));
+      rayCity.material.opacity=0.75*(1-R4*0.6);
+      rayRoom.material.opacity=0.35+R4*1.2;
+    }
+
+    gV1.textContent=Math.round(winTheta*10)/10;
+    gV2.textContent=Math.round(R4*1000)/10;
+    gRow2.className='row'+(R4>0.35?' warn':'');
+
+    var oL=cityApp, iL=roomApp;
+    var mness=(R4*iL)/((R4*iL)+((1-R4)*oL)+1e-6);
+    if(mness<0.30) sawThrough=true;
+    if(mness>0.60) sawMirror=true;
+    setPin(elPinA,0,PANE_H*0.5+0.3,0,-40, mness>0.86
+      ? '<em>完全に鏡になった</em><br>向こうは、もう見えない'
+      : (mness>0.60
+        ? '<em>こちらの部屋が重なってきた</em><br>跳ね返る光のほうが強い'
+        : (mness<0.30
+          ? '<em>向こうの'+(outBright>1.1?'景色':'夜景')+'が見えている</em><br>跳ね返るのは '+(Math.round(R4*1000)/10)+'% だけ'
+          : '<em>半分ずつ重なっている</em>')));
+    setPin(elPinB,-PANE_W*0.5-1.3,0.4,0,0, (outBright>2.6&&winTheta>52)
+      ? '<em>昼は、回りこんでも向こうが見える</em><br>角度だけの話ではない'
+      : (sawThrough&&!sawMirror?'もっと横へ回りこむ'
+        :(sawMirror&&!sawThrough?'正面に戻してみる'
+          :(!sawThrough&&!sawMirror?'なぞって 視点を動かす':''))));
+    progress=(sawThrough?0.5:0)+(sawMirror?0.5:0);
+    setMeter(progress,sawMirror);
+    elName.textContent='透 け る と 映 る  '+Math.round(progress*2)+' / 2';
+  }
+  if(false){
+    updScale(ang);
+    var Rp=drawMirror(t);
+    gV1.textContent=Math.round(ang*10)/10;
+    gV2.textContent=(Rp<10?(Math.round(Rp*10)/10):Math.round(Rp));
+    gRow2.className='row'+(Rp>35?' warn':'');
+    if(ang<10) sawLow=true;
+    if(ang>76) sawHigh=true;
+    setPin(elPinA,0,1.25,0,-28, ang<12
+      ? '<em>4.2% だけ反射</em><br>ほとんど透けている'
+      : (ang>76?'<em>ほぼ全部反射</em><br>もう鏡だ'
+        :(Math.abs(ang-THETA_B)<3?'<em>ブリュースター角</em><br>反射光が偏光になる'
+          :Math.round(Rp*10)/10+'% が反射')));
+    setPin(elPinB,-2.35,-0.75,0,36,'入ってくる光<br>反射する光<br>通りぬける光');
+    var pr2=(sawLow?0.5:0)+(sawHigh?0.5:0);
+    progress=Math.max(progress,pr2);
+    setMeter(progress,ang>50);
+    elName.textContent='正 面 と か す め  '+Math.round(pr2*2)+' / 2';
+    if(sawLow&&sawHigh){
+      doneTimer+=dt;
+      if(doneTimer>1.7) readyNext();
+    }
+  }
+
+  if(k==='photoelastic'){
+    updScale(ang);
+    var seen=drawPE(t);
+    /* 直交に近づいたら、正面にまわって中をのぞく */
+    var wantWide=(ang>72)?0:1;
+    peWide+=(wantWide-peWide)*Math.min(1,dt*1.6);
+    camGoal.set(3.3*peWide,1.5*peWide,5.4+0.5*(1-peWide));
+    gV1.textContent=Math.round(ang*10)/10;
+    gV2.textContent=(seen<0.08?'ほ と ん ど 無 し':(seen<0.45?'う っ す ら':'は っ き り'));
+    gRow2.className='row'+(seen>0.45?' warn':'');
+    peSeen=Math.max(peSeen,seen);
+    var crossed=(ang>78);
+    elGuide.innerHTML=crossed?'ガラスを押す':'左右になぞって 2枚目の偏光板を回す';
+    if(peWide>0.35){
+      /* 斜めから見ているあいだは、3枚が何なのかを名ざしで出す */
+      setPinZ(elPinA,-0.1,1.05,-1.25,-52,-30,'<em>偏光板</em> ①<br>たて向きだけ通す');
+      setPinZ(elPinC,-0.1,-0.78,0,-26,26,'<em>ガラス</em>');
+      setPinZ(elPinB,-0.1,1.05,1.25,-126,-34,'<em>偏光板</em> ②<br>なぞると回る');
+    }else{
+      elPinC.classList.remove('on');
+      setPin(elPinA,0,1.05,0,-30, crossed
+        ? (pressAmt>0.25?'<em>力が色になって見えている</em><br>押した場所に縞が集まる'
+           :'<em>直交した</em><br>光が止まって真っ暗<br>ガラスを押してみて')
+        : '偏光板を回して<br><em>直交</em>にしていく');
+      setPin(elPinB,0,-1.05,0,34, crossed&&pressAmt>0.25
+        ? 'この模様は<br><em>力のかかりぐあいの地図</em>'
+        : '');
+    }
+    progress=Math.max(progress,Math.min(1,peSeen/0.8));
+    setMeter(progress,crossed);
+    elName.textContent=crossed?'直 交':'偏 光 板';
+    if(peSeen>0.78){
+      doneTimer+=dt;
+      if(doneTimer>2.0) readyNext();
+    }
+  }
+
+  endRays();
+}
+
+/* ════════════ 12. ループ ════════════ */
+var clock=new THREE.Clock();
+var errShown=false;
+
+function frame(){
+  var dt=Math.min(0.05,clock.getDelta());
+  var t=clock.elapsedTime;
+
+  deepMat.uniforms.uTime.value=t;
+  for(var b=0;b<beams.length;b++) beams[b].material.uniforms.uTime.value=t;
+
+  var pa=pGeo.attributes.position.array;
+  for(var i=0;i<PN;i++){
+    var s=pSeed[i];
+    pa[i*3]=s.x+Math.sin(t*s.sp+s.ph)*s.am;
+    pa[i*3+1]=s.y+Math.cos(t*s.sp*0.8+s.ph)*s.am*0.7;
+  }
+  pGeo.attributes.position.needsUpdate=true;
+
+  mx+=(tmx-mx)*0.045; my+=(tmy-my)*0.045;
+  camPos.lerp(camGoal,0.035);
+  camera.position.set(camPos.x+mx*0.55,camPos.y-my*0.4,camPos.z);
+  camera.lookAt(camTarget);
+  U.uCam.value.copy(camera.position);
+
+  if(playing){
+    var k=(SCENES[sceneIdx]&&SCENES[sceneIdx].key)||'';
+    /* 光線の幾何がずれないよう、揺らすのは板そのものではなく奥行きだけ */
+    if(k==='refract'||k==='tir'){ block.rotation.y=Math.sin(t*0.17)*0.028; }
+    if(k==='photoelastic'){ plate.rotation.y=Math.sin(t*0.19)*0.030; }
+  }
+
+  stepScene(dt,t);
+
+  if(playing && SCENES[sceneIdx] && SCENES[sceneIdx].key==='mirror' && g4b.visible){
+    renderReflection();
+  }
+
+  stage.visible=false;
+  renderer.setRenderTarget(rt);
+  renderer.clear();
+  renderer.render(scene,camera);
+  renderer.setRenderTarget(null);
+  stage.visible=true;
+  renderer.render(scene,camera);
+}
+
+function loop(){
+  requestAnimationFrame(loop);
+  try{ frame(); }
+  catch(e){ if(!errShown){ errShown=true; fail(e,'LOOP ERROR'); } }
+}
+loop();
+
+buildScale([]);
+buildProg();
+setTimeout(function(){
+  document.getElementById('load').classList.add('hide');
+  elCurtain.classList.add('clear');
+  if(DEMO>0){ sceneIdx=Math.min(DEMO,SCENES.length)-1; showNarration(); }
+  else showChapterIntro();
+},900);
+
+}catch(e){ fail(e,'INIT ERROR'); }
+})();
+</script>
+</body>
+</html>
+
+</body></html>

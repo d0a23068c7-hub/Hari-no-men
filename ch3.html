@@ -1,0 +1,2540 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}  /* 導入のあいだ、文のとなりにつまみを出しておく。
+     体験に入るとき、本物のつまみの位置まで飛んでいく。 */
+  #gknob{
+    position:fixed;z-index:22;transform:translate(-50%,-50%);
+    display:flex;flex-direction:column;align-items:center;gap:11px;
+    opacity:0;pointer-events:none;transition:opacity .9s ease;
+  }
+  #gknob.on{opacity:1}
+  #gknob .kb{
+    min-width:104px;height:54px;padding:0 16px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:linear-gradient(118deg,rgba(255,255,255,.055) 0%,rgba(255,255,255,.015) 44%,rgba(255,255,255,.042) 100%);
+    border:1px solid rgba(200,225,245,.3);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 10px 28px rgba(0,0,0,.42);
+    animation:gkp 2.8s ease-in-out infinite;
+  }
+  #gknob .kb i{display:block;width:15px;height:1px;background:rgba(230,242,252,.85);margin:3px 0}
+  #gknob .kl{
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:.62rem;letter-spacing:.3em;text-indent:.3em;color:rgba(214,234,250,.82);
+    white-space:nowrap;
+  }
+  @keyframes gkp{0%,100%{opacity:.55}50%{opacity:1}}
+  /* 下の進み具合と、ガラス脇の小さな文は出さない（結果は解説で読む） */
+  .meter{display:none !important}
+  .pin{display:none !important}
+  /* 左の情報を、上の指示文のほうへ寄せる */
+  .gauge{top:40%}
+
+  /* とおってくる光：つぎへ の下ではなく、左の数値の下に置く */
+  .gauge .spec{position:static !important;left:auto !important;bottom:auto !important;
+    width:13.6rem !important;max-width:none !important;margin-top:2.0em;}
+</style></head><body>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>色がつく ／ 玻璃の面</title>
+<style>
+  :root{
+    box-sizing:border-box;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+    --fg:#e9f1f8;
+    --dim2:#8498ab;
+    --accent:#8fd0f2;
+    --ember:#ffd2a8;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#04060a}
+  body{
+    color:var(--fg);
+    font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  #view{position:fixed;inset:0;z-index:0}
+  canvas{display:block}
+
+  #narr{
+    position:fixed;inset:0;z-index:20;
+    display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+    background:linear-gradient(100deg,rgba(4,6,10,.97) 0%,rgba(4,6,10,.9) 52%,rgba(4,6,10,.72) 100%);
+    opacity:0;pointer-events:none;
+    transition:opacity 1.5s ease;
+    padding:10vh 8vw 10vh 9vw;text-align:left;
+  }
+  #narr > *{ width:min(780px,80vw); }
+  #narr.on{opacity:1;pointer-events:auto}
+  .narr-k{
+    font-size:.5rem;letter-spacing:.46em;color:var(--accent);
+    font-family:"Helvetica Neue",Arial,sans-serif;margin-bottom:2.6em;
+    opacity:0;transition:opacity 1.4s ease;
+  }
+  .narr-k.vis{opacity:1}
+  .narr-line{
+    font-size:1.14rem;line-height:2.4;letter-spacing:.12em;
+    color:rgba(234,243,250,.92);
+    opacity:0;transform:translateY(14px);
+    transition:opacity 1.4s ease,transform 1.4s cubic-bezier(.2,.7,.3,1);
+    margin-bottom:.42em;
+  }
+  .narr-line.vis{opacity:1;transform:translateY(0)}
+  .narr-line.big{font-size:1.82rem;letter-spacing:.28em;line-height:2;margin-bottom:.8em}
+  .narr-line.sm{font-size:.92rem;color:rgba(190,214,232,.78);margin-top:1.5em;line-height:2.2}
+  .narr-foot{ margin-top:4.4em; }
+  .narr-go{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:240px;min-height:66px;
+    font-size:.84rem;letter-spacing:.34em;text-indent:.38em;
+    color:rgba(226,244,255,.94);
+    font-family:inherit;cursor:pointer;
+    padding:0 2.4em;
+    position:relative;overflow:hidden;
+    background:linear-gradient(118deg,rgba(186,223,249,.05) 0%,rgba(140,195,235,.012) 44%,rgba(186,223,249,.038) 100%);
+    border:1px solid rgba(168,212,243,.13);
+    box-shadow:
+      inset 0 1px 0 rgba(226,246,255,.26),
+      inset 1px 0 0 rgba(198,231,252,.10),
+      inset -1px 0 0 rgba(198,231,252,.10),
+      inset 0 -1px 0 rgba(150,196,232,.07),
+      0 10px 30px rgba(0,0,0,.30);
+    opacity:0;transition:opacity 1.3s ease,border-color .5s ease,box-shadow .5s ease;
+  }
+  .narr-go::before{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(118deg,transparent 28%,rgba(205,236,255,.05) 45%,rgba(205,236,255,.075) 50%,transparent 68%);
+  }
+  .narr-go::after{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(118deg,transparent 40%,rgba(216,243,255,.22) 50%,transparent 60%);
+    transform:translateX(-125%);transition:transform 1.1s ease;
+  }
+  .narr-go:hover::after{transform:translateX(125%)}
+  .narr-go.vis{opacity:1}
+  .narr-go:hover{border-color:rgba(190,230,255,.28);box-shadow:inset 0 1px 0 rgba(236,251,255,.40),inset 1px 0 0 rgba(210,240,255,.16),inset -1px 0 0 rgba(210,240,255,.16),inset 0 -1px 0 rgba(160,206,240,.10),0 12px 34px rgba(0,0,0,.34)}
+  .narr-go:active{box-shadow:inset 0 1px 0 rgba(236,251,255,.5),0 4px 14px rgba(0,0,0,.4)}
+  .narr-go span{display:inline-block;margin-left:1.1em;animation:nudge 2.4s ease-in-out infinite}
+  @keyframes nudge{0%,100%{transform:translateX(0);opacity:.5}50%{transform:translateX(6px);opacity:1}}
+
+  .hud{position:fixed;inset:0;z-index:10;pointer-events:none}
+  .tag{
+    position:absolute;
+    top:calc(env(safe-area-inset-top,0px) + 5.0vh);
+    left:7vw;text-align:left;
+    opacity:0;transition:opacity 1.2s ease;
+  }
+  .tag.on{opacity:1}
+  .tag .t{font-size:1.06rem;letter-spacing:.3em;font-weight:300;text-shadow:0 2px 28px rgba(0,0,0,.9)}
+
+  .guide{
+    position:absolute;
+    top:calc(env(safe-area-inset-top,0px) + 14.6vh);
+    left:7vw;
+    font-size:1.0rem;letter-spacing:.14em;
+    color:rgba(206,228,244,.90);
+    text-shadow:0 2px 20px rgba(0,0,0,.95);
+    opacity:0;transition:opacity .9s ease;
+    text-align:left;width:min(400px,30vw);line-height:2.0;
+    border-left:2px solid rgba(143,208,242,.55);padding-left:14px;
+  }
+  .guide.on{opacity:1}
+  @keyframes breathe{0%,100%{opacity:.46}50%{opacity:.95}}
+
+  .meter{
+    position:absolute;
+    bottom:calc(env(safe-area-inset-bottom,0px) + 9.4vh);
+    left:50%;transform:translateX(-50%);
+    width:min(320px,62vw);opacity:0;transition:opacity .7s ease;
+  }
+  .meter.on{opacity:1}
+  .mbar{width:100%;height:2px;background:rgba(255,255,255,.1);position:relative}
+  .mfill{
+    position:absolute;left:0;top:0;height:100%;width:0%;
+    background:linear-gradient(90deg,rgba(110,165,205,.45),rgba(234,248,255,.98));
+    transition:width .14s linear;
+  }
+  .mfill::after{
+    content:'';position:absolute;right:0;top:-2px;width:2px;height:5px;
+    background:rgba(240,252,255,.95);box-shadow:0 0 8px rgba(190,230,255,.9);
+  }
+  .mfill.hot{background:linear-gradient(90deg,rgba(130,110,200,.5),rgba(226,206,255,.98))}
+  .mlbl{
+    display:flex;justify-content:space-between;margin-top:.9em;
+    font-size:.58rem;letter-spacing:.22em;color:rgba(150,176,198,.82);
+    font-family:"Helvetica Neue",Arial,sans-serif;
+  }
+
+  .gauge{
+    position:absolute;
+    left:7vw;top:50%;transform:translateY(-50%);
+    font-family:"Helvetica Neue",Arial,sans-serif;
+    opacity:0;transition:opacity 1s ease;text-align:left;
+  }
+  .gauge.on{opacity:1}
+  .gauge .row{margin-bottom:1.9em}
+  .gauge .k{font-size:.58rem;letter-spacing:.26em;color:rgba(150,176,198,.88);margin-bottom:.75em}
+  .gauge .v{font-size:1.78rem;letter-spacing:.04em;color:rgba(222,240,252,.92);font-weight:200}
+  .gauge .v small{font-size:.66rem;letter-spacing:.14em;margin-left:.45em;color:rgba(150,180,205,.8)}
+  .gauge .row.warn .v{color:var(--ember)}
+  .gauge .note{
+    display:none;
+    font-size:.56rem;letter-spacing:.1em;color:rgba(136,164,188,.82);
+    line-height:1.9;max-width:140px;margin-top:2.4em;
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+  }
+
+  /* つまみ（「形になる」の温度つまみと同じ作り） */
+  .thit{
+    position:absolute;left:-26px;top:-16px;width:112px;bottom:-16px;
+    pointer-events:none;touch-action:none;
+  }
+  .tscale.live .thit{pointer-events:auto;cursor:pointer}
+  .tknob{
+    position:absolute;bottom:0;left:0;
+    transform:translate(-14px,50%);
+    min-width:104px;height:54px;padding:0 12px 0 16px;
+    display:flex;align-items:center;justify-content:flex-start;gap:10px;
+    background:linear-gradient(118deg,rgba(186,223,249,.06) 0%,rgba(140,195,235,.015) 44%,rgba(186,223,249,.045) 100%);
+    border:1px solid rgba(168,212,243,.18);
+    box-shadow:inset 0 1px 0 rgba(226,246,255,.3),0 10px 28px rgba(0,0,0,.42);
+    pointer-events:none;touch-action:none;
+    transition:border-color .4s ease,box-shadow .4s ease,opacity .6s ease;
+  }
+  .tscale.live .tknob{pointer-events:auto;cursor:grab}
+  .tscale.live .tknob:hover,.tknob.grab{
+    border-color:rgba(190,230,255,.45);
+    box-shadow:inset 0 1px 0 rgba(236,251,255,.5),0 12px 34px rgba(0,0,0,.5);
+  }
+  .tknob.grab{cursor:grabbing}
+  .tscale:not(.live) .tknob{display:none}
+  .tgrip{flex:none;width:13px;height:13px;position:relative;opacity:.75}
+  .tgrip i{position:absolute;left:0;width:13px;height:1px;background:rgba(200,232,252,.9)}
+  .tgrip i:nth-child(1){top:2px}
+  .tgrip i:nth-child(2){top:6px}
+  .tgrip i:nth-child(3){top:10px}
+  .tknob b{
+    font-family:"Helvetica Neue",Arial,sans-serif;font-weight:200;
+    font-size:1.1rem;letter-spacing:.04em;color:rgba(228,244,255,.95);
+  }
+  .tknob b small{font-size:.6rem;letter-spacing:.1em;margin-left:.3em;opacity:.7}
+  .tknob::before{
+    content:'';position:absolute;right:100%;top:50%;
+    width:14px;height:1px;background:rgba(200,232,252,.95);
+    box-shadow:0 0 9px rgba(150,205,240,.8);
+  }
+
+  .tools{
+    position:absolute;left:7vw;
+    bottom:calc(env(safe-area-inset-bottom,0px) + 11vh);
+    display:flex;flex-direction:column;gap:12px;align-items:flex-start;
+    opacity:0;pointer-events:none;transition:opacity .9s ease;
+  }
+  .tools.on{opacity:1;pointer-events:auto}
+  .tool{
+    font-family:inherit;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:172px;height:58px;padding:0 1.5em;
+    font-size:.78rem;letter-spacing:.26em;text-indent:.26em;
+    color:rgba(226,244,255,.9);
+    position:relative;overflow:hidden;
+    background:linear-gradient(118deg,rgba(186,223,249,.05) 0%,rgba(140,195,235,.012) 44%,rgba(186,223,249,.038) 100%);
+    border:1px solid rgba(190,230,255,.3);
+    box-shadow:inset 0 1px 0 rgba(236,251,255,.38),0 10px 30px rgba(0,0,0,.34);
+    transition:border-color .35s ease,box-shadow .35s ease;
+  }
+  .tool::before{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(118deg,transparent 28%,rgba(205,236,255,.05) 45%,rgba(205,236,255,.075) 50%,transparent 68%);
+  }
+  .tool:hover{border-color:rgba(214,242,255,.55)}
+
+  /* 角度スケール（右端） */
+  /* 押しているあいだだけ温める */
+  .hold{
+    position:absolute;left:50%;bottom:13.2vh;transform:translateX(-50%);
+    display:flex;flex-direction:column;align-items:center;gap:11px;
+    opacity:0;pointer-events:none;transition:opacity 1.0s ease;
+  }
+  .hold.on{opacity:1;pointer-events:auto}
+  .hbtn{
+    position:relative;width:96px;height:96px;border-radius:50%;white-space:nowrap;
+    border:1px solid rgba(255,206,146,.78);
+    background:radial-gradient(circle at 50% 42%,rgba(44,26,12,.72),rgba(24,16,10,.52) 70%);
+    box-shadow:0 10px 30px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,228,196,.26);
+    display:flex;align-items:center;justify-content:center;
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:.64rem;letter-spacing:.16em;color:rgba(255,234,208,.98);
+    cursor:pointer;-webkit-tap-highlight-color:transparent;
+    transition:transform .18s ease,border-color .3s ease,box-shadow .3s ease;
+  }
+  .hbtn::after{
+    content:'';position:absolute;inset:-13px;border-radius:50%;
+    border:1px solid rgba(255,176,106,.22);
+    opacity:0;transform:scale(.88);transition:all .5s ease;
+  }
+  .hold.hot .hbtn{
+    transform:scale(.955);
+    border-color:rgba(255,214,154,.92);
+    box-shadow:0 0 44px rgba(255,150,60,.34),inset 0 0 30px rgba(255,160,70,.20);
+  }
+  .hold.hot .hbtn::after{opacity:1;transform:scale(1)}
+  .hnote{
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:.60rem;letter-spacing:.18em;color:rgba(188,206,224,.86);
+    white-space:nowrap;text-shadow:0 1px 10px rgba(0,0,0,.75);
+  }
+  .hredo{
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:.58rem;letter-spacing:.20em;color:rgba(150,180,206,.62);
+    border-bottom:1px solid rgba(150,180,206,.26);padding-bottom:2px;
+    cursor:pointer;opacity:0;transition:opacity .6s ease;pointer-events:none;
+  }
+  .hredo.on{opacity:1;pointer-events:auto}
+
+  /* 窯の空気口。つまんで回す */
+  .damp{
+    position:absolute;right:6.6vw;top:50%;transform:translateY(-50%);
+    width:138px;height:138px;
+    opacity:0;pointer-events:none;transition:opacity 1.0s ease;
+    -webkit-tap-highlight-color:transparent;touch-action:none;
+  }
+  .damp.on{opacity:1;pointer-events:auto}
+  .dring{
+    position:absolute;inset:0;border-radius:50%;
+    border:1px solid rgba(255,255,255,.16);
+    background:radial-gradient(circle at 50% 50%,rgba(10,9,8,.86),rgba(10,9,8,.42) 72%,transparent);
+  }
+  .dplate{
+    position:absolute;inset:13px;border-radius:50%;
+    border:1px solid rgba(190,214,232,.30);
+    cursor:grab;transition:border-color .35s ease;
+  }
+  .damp.grab .dplate{cursor:grabbing;border-color:rgba(224,243,255,.78)}
+  .dbar{
+    position:absolute;left:50%;top:7px;width:2px;height:28px;
+    margin-left:-1px;border-radius:1px;
+    background:linear-gradient(180deg,rgba(224,243,255,.95),rgba(224,243,255,.18));
+    box-shadow:0 0 10px rgba(170,220,255,.65);
+  }
+  .dslit{
+    position:absolute;left:50%;top:50%;width:62px;height:0px;
+    transform:translate(-50%,-50%);border-radius:3px;
+    background:linear-gradient(90deg,rgba(255,180,110,0),rgba(255,206,150,.80),rgba(255,180,110,0));
+    box-shadow:0 0 18px rgba(255,170,90,.55);
+  }
+  .dlab{
+    position:absolute;left:50%;transform:translateX(-50%);
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:.58rem;letter-spacing:.16em;color:rgba(150,172,192,.74);
+    white-space:nowrap;
+  }
+  .dlab.t{top:-26px}
+  .dlab.b{bottom:-26px;color:rgba(212,232,246,.92)}
+
+  .tscale{
+    position:absolute;
+    right:8vw;top:50%;transform:translateY(-50%);
+    height:58vh;width:1px;background:rgba(255,255,255,.12);
+    opacity:0;transition:opacity 1.1s ease;
+  }
+  .tscale.on{opacity:1}
+  .tfill{
+    position:absolute;left:0;bottom:0;width:1px;
+    background:linear-gradient(0deg,rgba(70,120,170,.8),rgba(200,232,255,.95));
+    height:0%;
+  }
+  .tmark{
+    position:absolute;right:0;transform:translateY(50%);
+    display:flex;align-items:center;justify-content:flex-end;
+    width:160px;gap:9px;
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+  }
+  .tmark i{display:block;width:7px;height:1px;background:rgba(255,255,255,.26);flex:none;order:2}
+  .tmark b{
+    order:1;font-weight:400;font-size:.58rem;letter-spacing:.12em;
+    color:rgba(130,158,182,.72);white-space:nowrap;text-align:right;flex:1;
+    transition:color .5s ease;
+  }
+  .tmark.hit b{color:rgba(198,232,255,.98)}
+  .tmark.hit i{background:rgba(198,232,255,.9)}
+  .tnow{
+    position:absolute;left:0;transform:translateY(50%);
+    display:flex;align-items:center;gap:8px;
+    font-family:"Helvetica Neue",Arial,sans-serif;white-space:nowrap;
+  }
+  .tnow i{display:block;width:11px;height:1px;background:rgba(224,243,255,.95);box-shadow:0 0 9px rgba(170,220,255,.8)}
+  .tnow b{font-weight:200;font-size:1.18rem;letter-spacing:.06em;color:#dcf0ff}
+  .tnow b small{font-size:.62rem;letter-spacing:.14em;margin-left:.3em;opacity:.7}
+
+  .prog{
+    position:absolute;
+    top:calc(env(safe-area-inset-top,0px) + 10.2vh);
+    left:7vw;display:flex;flex-direction:row;gap:7px;align-items:center;
+    opacity:0;transition:opacity 1.2s ease;
+  }
+  .prog.on{opacity:1}
+  .pdot{width:22px;height:2px;background:rgba(255,255,255,.14);transition:all .6s ease}
+  .pdot.done{background:rgba(143,208,242,.42)}
+  .pdot.now{background:rgba(200,236,255,.95);width:34px}
+
+  .pin{
+    position:absolute;transform:translate(-50%,-50%);
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:.68rem;letter-spacing:.14em;line-height:1.8;
+    color:rgba(212,232,246,.92);text-align:center;
+    text-shadow:0 2px 14px rgba(0,0,0,.95);
+    opacity:0;transition:opacity .8s ease;white-space:nowrap;
+  }
+  .pin.on{opacity:1}
+  .pin em{font-style:normal;color:var(--ember)}
+
+  #reveal{
+    position:fixed;inset:0;z-index:22;
+    display:flex;align-items:center;justify-content:flex-start;
+    background:linear-gradient(100deg,rgba(3,5,8,.985) 0%,rgba(3,5,8,.965) 55%,rgba(3,5,8,.93) 100%);
+    opacity:0;pointer-events:none;transition:opacity 1.6s ease;
+    padding:8vh 7vw 8vh 9vw;
+    overflow-y:auto;-webkit-overflow-scrolling:touch;
+  }
+  #reveal.on{opacity:1;pointer-events:auto}
+  .rv{max-width:640px;width:100%;margin-top:auto;margin-bottom:auto}
+  .rv-col{min-width:0}
+
+  /* 章の番号（SCENE○○）は出さない */
+  .rv-k,.narr-k{display:none}
+
+  /* 横長の画面でだけ、見出しと本文を二段に分ける */
+  @media (min-width:1200px){
+    #reveal{padding:6vh 5vw 6vh 6vw}
+    .rv{
+      max-width:1240px;
+      display:grid;
+      grid-template-columns:minmax(0,42fr) minmax(0,58fr);
+      column-gap:4.5vw;
+      align-items:start;
+    }
+    .rv-colA{grid-column:1;grid-row:1}
+    .rv-colB{grid-column:2;grid-row:1}
+    .rv-btns{grid-column:1 / -1;grid-row:2;margin-top:3.4em}
+    .rv-h{margin-bottom:0}
+    .rv-s{margin-top:2.2em}
+  }
+  @media (min-width:1600px){
+    .rv-h{font-size:1.72rem}
+    .rv-b{font-size:1.06rem}
+  }
+  .rv-k{
+    font-size:.48rem;letter-spacing:.46em;color:var(--accent);
+    font-family:"Helvetica Neue",Arial,sans-serif;margin-bottom:2.2em;
+    opacity:0;transform:translateY(10px);transition:all 1.2s ease;
+  }
+  .rv-h{
+    font-size:1.52rem;letter-spacing:.2em;font-weight:300;
+    line-height:1.95;margin-bottom:1.8em;
+    opacity:0;transform:translateY(12px);transition:all 1.3s ease .25s;
+  }
+  .rv-fig{
+    margin-top:.4em;max-width:420px;
+    opacity:0;transform:translateY(12px);transition:all 1.3s ease .62s;
+  }
+  .rv-fig svg{width:100%;height:auto;display:block}
+  .rv-fig .fl{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:11px;letter-spacing:.08em;fill:rgba(156,184,206,.82)}
+  .rv-fig .fa{fill:#a8dcf6}
+  .rv-fig .fw{fill:#ffd9a0}
+  @media (max-width:900px){ .rv-fig{max-width:100%;margin-top:1.6em} }
+  .rv-b{
+    font-size:1.0rem;line-height:2.2;letter-spacing:.06em;
+    color:rgba(231,241,249,.92);
+    opacity:0;transform:translateY(12px);transition:all 1.3s ease .5s;
+  }
+  .rv-b em{font-style:normal;color:#a8dcf6}
+  .rv-s{
+    margin-top:2.6em;padding-top:1.7em;
+    border-top:1px solid rgba(255,255,255,.1);
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:.68rem;line-height:2.0;letter-spacing:.02em;
+    color:rgba(156,184,206,.74);
+    opacity:0;transform:translateY(12px);transition:all 1.3s ease .75s;
+  }
+  #reveal.on .rv-k,#reveal.on .rv-h,#reveal.on .rv-b,#reveal.on .rv-s,
+  #reveal.on .rv-fig{opacity:1;transform:translateY(0)}
+  .rv-btns{margin-top:2.8em;display:flex;gap:18px;flex-wrap:wrap;align-items:center;opacity:0;transition:opacity 1.4s ease 1.1s}
+  #reveal.on .rv-btns{opacity:1}
+  .btn{
+    font-family:inherit;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:210px;min-height:66px;
+    font-size:.82rem;letter-spacing:.3em;text-indent:.3em;
+    color:rgba(226,244,255,.95);
+    padding:0 2.2em;
+    position:relative;overflow:hidden;
+    background:linear-gradient(118deg,rgba(186,223,249,.05) 0%,rgba(140,195,235,.012) 44%,rgba(186,223,249,.038) 100%);
+    border:1px solid rgba(168,212,243,.13);
+    box-shadow:
+      inset 0 1px 0 rgba(226,246,255,.26),
+      inset 1px 0 0 rgba(198,231,252,.10),
+      inset -1px 0 0 rgba(198,231,252,.10),
+      inset 0 -1px 0 rgba(150,196,232,.07),
+      0 10px 30px rgba(0,0,0,.30);
+    transition:border-color .5s ease,box-shadow .5s ease,color .45s ease;
+  }
+  .btn::before{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(118deg,transparent 28%,rgba(205,236,255,.05) 45%,rgba(205,236,255,.075) 50%,transparent 68%);
+  }
+  .btn::after{
+    content:'';position:absolute;inset:0;
+    background:linear-gradient(118deg,transparent 40%,rgba(200,235,255,.16) 50%,transparent 60%);
+    transform:translateX(-125%);transition:transform 1.1s ease;
+  }
+  .btn:hover{border-color:rgba(190,230,255,.28);box-shadow:inset 0 1px 0 rgba(236,251,255,.40),inset 1px 0 0 rgba(210,240,255,.16),inset -1px 0 0 rgba(210,240,255,.16),inset 0 -1px 0 rgba(160,206,240,.10),0 12px 34px rgba(0,0,0,.34)}
+  .btn:active{box-shadow:inset 0 1px 0 rgba(236,251,255,.5),0 4px 14px rgba(0,0,0,.4)}
+  .btn:hover::after{transform:translateX(125%)}
+  .btn.ghost{
+    background:linear-gradient(118deg,rgba(186,223,249,.022) 0%,rgba(140,195,235,.006) 50%,rgba(186,223,249,.018) 100%);
+    border-color:rgba(150,205,240,.085);
+    color:rgba(182,208,228,.7);min-width:170px;
+    box-shadow:inset 0 1px 0 rgba(226,246,255,.13),0 8px 22px rgba(0,0,0,.24);
+  }
+  .btn.ghost::before{opacity:.5}
+  .btn.ghost:hover{
+    border-color:rgba(150,205,240,.2);color:rgba(222,240,252,.94);
+    box-shadow:inset 0 1px 0 rgba(236,251,255,.24),0 10px 26px rgba(0,0,0,.3);
+  }
+
+  #curtain{
+    position:fixed;inset:0;z-index:30;background:#04060a;
+    opacity:1;pointer-events:none;transition:opacity 1.4s ease;
+  }
+  #curtain.clear{opacity:0}
+  .load{
+    position:fixed;inset:0;z-index:40;
+    display:flex;align-items:center;justify-content:center;background:#04060a;
+    font-family:"Helvetica Neue",Arial,sans-serif;
+    font-size:.54rem;letter-spacing:.46em;color:rgba(148,180,205,.42);
+    transition:opacity 1.2s ease;
+  }
+  .load.hide{opacity:0;pointer-events:none}
+  .err{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:#04060a;z-index:90;color:#e88;
+    font-family:monospace;font-size:12px;padding:30px;text-align:center;
+    white-space:pre-wrap;line-height:1.8;
+  }
+
+  /* 透過スペクトル帯 */
+  .spec{
+    position:absolute;
+    left:4.2vw;bottom:calc(env(safe-area-inset-bottom,0px) + 1.6vh);
+    width:min(222px,40vw);
+    opacity:0;transition:opacity 1s ease;
+  }
+  .spec.on{opacity:1}
+  .sbars{display:flex;align-items:flex-end;gap:1px;height:34px}
+  .sbars > i{flex:1 1 0;display:block;min-width:0;border-radius:0}
+  .slbl{
+    display:flex;justify-content:space-between;margin-top:.7em;
+    font-size:.54rem;letter-spacing:.18em;color:rgba(148,174,196,.78);
+    font-family:"Helvetica Neue",Arial,sans-serif;
+  }
+  .scap{
+    font-size:.56rem;letter-spacing:.24em;color:rgba(148,174,196,.84);
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;margin-bottom:.85em;
+  }
+
+  /* 着色剤のパレット */
+  .pal{
+    position:absolute;
+    bottom:calc(env(safe-area-inset-bottom,0px) + 21.5vh);
+    left:50%;transform:translateX(-50%);
+    display:flex;gap:14px;
+    opacity:0;pointer-events:none;transition:opacity .9s ease;
+  }
+  .pal.on{opacity:1;pointer-events:auto}
+  .sw{
+    width:62px;cursor:pointer;background:none;border:none;padding:0;
+    font-family:"Hiragino Sans","Noto Sans JP",sans-serif;
+  }
+  .sw u{
+    display:block;height:52px;text-decoration:none;
+    border:1px solid rgba(255,255,255,.14);
+    transition:all .45s cubic-bezier(.2,.7,.3,1);
+  }
+  .sw b{
+    display:block;font-weight:400;
+    font-size:.54rem;letter-spacing:0;line-height:1.5;white-space:nowrap;
+    color:rgba(150,176,198,.8);margin-top:.7em;
+    transition:color .4s ease;
+  }
+  .sw:hover u{border-color:rgba(255,255,255,.4);transform:translateY(-3px)}
+  .sw.sel u{border-color:rgba(236,250,255,.92);box-shadow:0 0 16px rgba(180,220,255,.3)}
+  .sw.sel b{color:rgba(226,242,252,.96)}
+  .sw.done b{color:rgba(150,200,230,.8)}
+
+  @media (max-width:700px){
+    .narr-go,.btn{min-width:180px;min-height:58px;font-size:.74rem}
+    .btn.ghost{min-width:146px}
+    .narr-line{font-size:.9rem;line-height:2.25}
+    .narr-line.big{font-size:1.3rem}
+    .rv-h{font-size:1.08rem}
+    .rv-b{font-size:.8rem}
+    .gauge{left:2.6vw}
+    .gauge .v{font-size:1rem}
+    .tscale{right:3.2vw;height:52vh}
+    .tmark{width:110px}
+    .tmark b{font-size:.4rem;letter-spacing:.1em}
+    .spec{width:40vw}
+    .sbars{height:34px}
+    .pal{gap:6px}
+    .sw{width:30px}
+    .sw u{height:30px}
+  }
+
+/* ══ iPad 11インチ向け ══ */
+html{ font-size: 16px !important; }
+.grid{ width:min(86vw,1100px) !important; }
+#menu{ padding:6vh 6vw !important; }
+#narr > *{ width:min(78vw,900px) !important; }
+.rv{ max-width:min(84vw,1000px) !important; }
+@media (min-width:940px){ .rv{ max-width:min(90vw,1180px) !important; } }
+.btn{ min-width:200px !important; min-height:62px !important; }
+.narr-go{ min-width:226px !important; min-height:62px !important; }
+.enter{ min-width:200px !important; min-height:60px !important; }
+.tknob{ transform: translate(-2.2rem, 50%) !important; }
+</style>
+</head>
+<body>
+
+<div id="view"></div>
+
+<div id="gknob"><div class="kb"><i></i><i></i><i></i></div><div class="kl">こ こ を つ か む</div></div>
+
+
+<div class="hud">
+  <div class="tag" id="tag"><div class="t" id="tagT"></div></div>
+  <div class="prog" id="prog"></div>
+
+  <div class="gauge" id="gauge">
+    <div class="row" id="gRow1">
+      <div class="k" id="gK1">入 射 角</div>
+      <div class="v"><span id="gV1">0</span><small id="gU1">&deg;</small></div>
+    </div>
+    <div class="row" id="gRow2">
+      <div class="k" id="gK2">屈 折 角</div>
+      <div class="v"><span id="gV2">0</span><small id="gU2">&deg;</small></div>
+    </div>
+    <div class="note" id="gNote"></div>
+  </div>
+
+  <div class="tscale" id="tscale">
+    <div class="tfill" id="tfill"></div>
+    <div class="thit" id="thit"></div>
+    <div class="tknob" id="tknob"><span class="tgrip"><i></i><i></i><i></i></span><b><span id="tknobv">0</span><small id="tknobu">%</small></b></div>
+    <div class="tnow" id="tnow"><i></i><b><span id="tnowv">0</span><small>&deg;</small></b></div>
+  </div>
+
+  <div class="tools" id="tools">
+    <button class="tool go" id="tNext">つ ぎ へ</button>
+  </div>
+
+  <div class="hold" id="hold">
+    <div class="hbtn" id="hbtn">火 を 入 れ る</div>
+    <div class="hnote" id="hnote">押しているあいだ、粒が育つ</div>
+    <div class="hredo" id="hredo">は じ め か ら</div>
+  </div>
+  <div class="damp" id="damp">
+    <div class="dring"></div>
+    <div class="dslit" id="dslit"></div>
+    <div class="dplate" id="dplate"><i class="dbar"></i></div>
+    <div class="dlab t">窯 の 空 気 口</div>
+    <div class="dlab b" id="dlab">閉 じ て い る</div>
+  </div>
+  <div class="pin" id="pinC2"></div>
+  <div class="pin" id="pinA"></div>
+  <div class="pin" id="pinB"></div>
+
+
+  <div class="spec" id="spec">
+    <div class="scap">と お っ て く る 光</div>
+    <div class="sbars" id="sbars"></div>
+    <div class="slbl"><span>400nm 紫</span><span>赤 700nm</span></div>
+  </div>
+
+  <div class="pal" id="pal"></div>
+
+  <div class="guide" id="guide"></div>
+  <div class="meter" id="meter">
+    <div class="mbar"><div class="mfill" id="mfill"></div></div>
+    <div class="mlbl"><span id="mname"></span><span id="mval">0%</span></div>
+  </div>
+</div>
+
+<div id="narr">
+  <div class="narr-k" id="narrK"></div>
+  <div id="narrLines"></div>
+  <div class="narr-foot"><button class="narr-go" id="narrGo">つ づ け る<span>&rsaquo;</span></button></div>
+</div>
+
+<div id="reveal">
+  <div class="rv">
+    <div class="rv-col rv-colA">
+      <div class="rv-k" id="rvK"></div>
+      <div class="rv-h" id="rvH"></div>
+      <div class="rv-fig" id="rvFig"></div>
+    </div>
+    <div class="rv-col rv-colB">
+      <div class="rv-b" id="rvB"></div>
+      <div class="rv-s" id="rvS"></div>
+    </div>
+    <div class="rv-btns">
+      <button class="btn ghost" id="rvAgain">も う 一 度</button>
+      <button class="btn" id="rvNext">つ ぎ へ</button>
+    </div>
+  </div>
+</div>
+
+<div id="curtain"></div>
+<div class="load" id="load">L O A D I N G</div>
+<div class="err" id="err"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+function fail(e,where){
+  var el=document.getElementById('err');
+  el.style.display='flex';
+  el.textContent=(where||'ERROR')+': '+(e&&e.message?e.message:String(e))+
+    (e&&e.stack?'\n\n'+String(e.stack).split('\n').slice(0,4).join('\n'):'');
+  if(window.console) console.error(e);
+}
+
+try{
+if(typeof THREE==='undefined') throw new Error('Three.js を読み込めませんでした');
+
+/* ════════════ 0. DOM ════════════ */
+var elTag=document.getElementById('tag');
+var elTagT=document.getElementById('tagT');
+var elGuide=document.getElementById('guide');
+var elMeter=document.getElementById('meter');
+var elFill=document.getElementById('mfill');
+var elVal=document.getElementById('mval');
+var elName=document.getElementById('mname');
+var elProg=document.getElementById('prog');
+var elNarr=document.getElementById('narr');
+var elNarrK=document.getElementById('narrK');
+var elNarrL=document.getElementById('narrLines');
+var elNarrGo=document.getElementById('narrGo');
+var elReveal=document.getElementById('reveal');
+var elRvK=document.getElementById('rvK');
+var elRvH=document.getElementById('rvH');
+var elRvB=document.getElementById('rvB');
+var elRvFig=document.getElementById('rvFig');
+var elRvS=document.getElementById('rvS');
+var elAgain=document.getElementById('rvAgain');
+var elNext=document.getElementById('rvNext');
+var embedded=(window.parent && window.parent!==window);
+var elCurtain=document.getElementById('curtain');
+var elGauge=document.getElementById('gauge');
+var gRow1=document.getElementById('gRow1'), gRow2=document.getElementById('gRow2');
+var gK1=document.getElementById('gK1'), gV1=document.getElementById('gV1'), gU1=document.getElementById('gU1');
+var gK2=document.getElementById('gK2'), gV2=document.getElementById('gV2'), gU2=document.getElementById('gU2');
+var gNote=document.getElementById('gNote');
+var elTS=document.getElementById('tscale');
+var elThit=document.getElementById('thit');
+var elKnob=document.getElementById('tknob');
+var elKnobV=document.getElementById('tknobv');
+var elKnobU=document.getElementById('tknobu');
+var elTFill=document.getElementById('tfill');
+var elTNow=document.getElementById('tnow');
+var elTNowV=document.getElementById('tnowv');
+var elPinA=document.getElementById('pinA');
+var elPinC2=document.getElementById('pinC2');
+var elHold=document.getElementById('hold');
+var elHbtn=document.getElementById('hbtn');
+var elHnote=document.getElementById('hnote');
+var elHredo=document.getElementById('hredo');
+var elDamp=document.getElementById('damp');
+var elDplate=document.getElementById('dplate');
+var elDslit=document.getElementById('dslit');
+var elDlab=document.getElementById('dlab');
+var heating=false, dampDrag=false, holdScene=false, dampScene=false;
+function setPinC(html){ setPin(elPinC2,ZX,ZY+ZR,0,-46,html); }
+var elPinB=document.getElementById('pinB');
+var elSpec=document.getElementById('spec');
+try{ document.getElementById('gauge').appendChild(elSpec); }catch(e){}
+var elSBars=document.getElementById('sbars');
+var elPal=document.getElementById('pal');
+
+/* ════════════ 1. 色の計算 ════════════ */
+/* 見える色は「吸い残った光」。吸収スペクトルから計算して出す。 */
+var L0=390, L1=730, NB=40;
+var LAM=[]; for(var li=0;li<NB;li++) LAM.push(L0+(L1-L0)*(li+0.5)/NB);
+
+/* 波長 → RGB（区分近似） */
+function lamRGB(w){
+  var r=0,g=0,b=0;
+  if(w>=380&&w<440){ r=-(w-440)/60; b=1; }
+  else if(w<490){ g=(w-440)/50; b=1; }
+  else if(w<510){ g=1; b=-(w-510)/20; }
+  else if(w<580){ r=(w-510)/70; g=1; }
+  else if(w<645){ r=1; g=-(w-645)/65; }
+  else if(w<=780){ r=1; }
+  var f=1;
+  if(w>700) f=0.3+0.7*(780-w)/80;
+  else if(w<420) f=0.3+0.7*(w-380)/40;
+  return [r*f,g*f,b*f];
+}
+var LW=[], LSUM=[0,0,0];
+for(var lj=0;lj<NB;lj++){
+  var c3=lamRGB(LAM[lj]); LW.push(c3);
+  LSUM[0]+=c3[0]; LSUM[1]+=c3[1]; LSUM[2]+=c3[2];
+}
+function gpk(l,c,w,a){ var d=(l-c)/w; return a*Math.exp(-d*d); }
+function edg(l,cut,st,a){ return a/(1+Math.exp((l-cut)/st)); }
+
+/* 着色剤。吸収極大の位置は文献のガラス中の値に寄せてある。 */
+var COLORANT={
+  co:{ n:'コバルト', f:'CoO',   note:'0.025〜0.1% で濃い青',
+       a:function(l){ return gpk(l,535,38,0.80)+gpk(l,590,34,1.15)+gpk(l,645,36,0.95)+gpk(l,700,55,0.85)+gpk(l,420,30,0.18); } },
+  cu:{ n:'銅',      f:'CuO',   note:'2〜3% でターコイズ',
+       a:function(l){ return gpk(l,790,160,1.30)+gpk(l,690,90,0.55)+gpk(l,410,26,0.10); } },
+  cr:{ n:'クロム',   f:'Cr2O3', note:'濃くすると黒に近づく',
+       a:function(l){ return gpk(l,660,65,1.20)+gpk(l,440,40,1.00); } },
+  fe3:{n:'鉄', f:'Fe2O3', note:'ごく微量でも淡く色づく',
+       a:function(l){ return (edg(l,430,16,1.05)+gpk(l,380,26,0.55))*0.42; } },
+  mn:{ n:'マンガン',  f:'MnO2',  note:'濃くするとアメジスト',
+       a:function(l){ return gpk(l,528,46,1.50); } },
+  cd:{ n:'カドミウム',f:'CdS',   note:'ある波長から下を一気に吸う',
+       a:function(l){ return edg(l,500,9,2.0); } },
+  se:{ n:'セレン',   f:'CdS+Se',note:'同じしくみで切る位置が違う',
+       a:function(l){ return edg(l,600,11,2.2); } },
+  fe2:{n:'鉄（還元）',f:'FeO',   note:'同じ鉄なのに青緑になる',
+       a:function(l){ return gpk(l,1050,260,1.5)+gpk(l,780,150,0.70)+gpk(l,430,40,0.12); } }
+};
+var PAL_KEYS=['co','cu','cr','fe3','mn','cd','se'];
+
+/* 金のコロイド：粒径で吸収極大が動く（表面プラズモン＋金の青側吸収） */
+function goldAbs(rNm){
+  var peak=515+(rNm-8)*1.05;
+  var wid=30+rNm*0.70;
+  var amp=0.85+rNm*0.008;
+  return function(l){
+    return gpk(l,peak,wid,amp)+edg(l,505,30,0.70)+(rNm>30?gpk(l,430,150,0.55*(rNm-30)/40):0);
+  };
+}
+
+function transmit(absFn,x){
+  var T=[];
+  for(var i=0;i<NB;i++) T.push(Math.exp(-absFn(LAM[i])*x));
+  return T;
+}
+/* 透過スペクトルから見える色を出す */
+function seeColor(T){
+  var r=0,g=0,b=0;
+  for(var i=0;i<NB;i++){ r+=T[i]*LW[i][0]; g+=T[i]*LW[i][1]; b+=T[i]*LW[i][2]; }
+  return [r/LSUM[0],g/LSUM[1],b/LSUM[2]];
+}
+/* RGB各チャンネルの等価吸収係数（シェーダへ渡す） */
+function absRGB(absFn){
+  var a=[0,0,0];
+  for(var i=0;i<NB;i++){
+    var v=absFn(LAM[i]);
+    a[0]+=v*LW[i][0]; a[1]+=v*LW[i][1]; a[2]+=v*LW[i][2];
+  }
+  return [a[0]/LSUM[0],a[1]/LSUM[1],a[2]/LSUM[2]];
+}
+function hex3(c){
+  var s='#';
+  for(var i=0;i<3;i++){
+    var v=Math.round(Math.max(0,Math.min(1,c[i]))*255).toString(16);
+    s+=(v.length<2?'0':'')+v;
+  }
+  return s;
+}
+function meanT(T){ var s=0; for(var i=0;i<NB;i++) s+=T[i]; return s/NB; }
+
+/* ════════════ 2. 台本 ════════════ */
+var CHAPTER_INTRO = {
+  k:'',
+  lines:[
+    ['色 が つ く','big'],
+    '色のついたガラスは、表面に色を塗ったものだと思われがちだ。',
+    'でも割ってみると、切り口まで同じ色をしている。',
+    '色はガラスの表面ではなく、<em>ガラスそのもの</em>に入っている。',
+    '金属をほんの少し溶かすと、ガラスは<em>光の一部だけを吸う</em>ようになる。',
+    '吸われずに残った光の色が、そのままガラスの色になる。',
+    ['四つの場面で、ガラスに色が入るしくみを順に見ていく。','sm']
+  ]
+};
+
+var SCENES=[
+  {
+    key:'dissolve',
+    tagT:'溶 か す',
+    narrK:'',
+    meter:'た め し た 種 類',
+    narr:[
+      '溶けたガラスに金属を混ぜると、冷えて固まったあともそのまま中に残る。',
+      '入れる量は全体の0.05%ほど。それだけでガラス全体に色がつく。',
+      'いま置いてあるガラスは、<em>左が薄く、右へいくほど厚い</em>。',
+      '同じガラスでも、光が長く通るところほど色が濃く見えるはずだ。',
+      ['下の見本から選んで落とし、右のレバーで量を変えてみて。','sm']
+    ],
+    guide:'見本から選んで落とす ／ 右のレバーで量を変える',
+    rv:{
+      k:'S C E N E  0 1',
+      h:'色は面ではなく、<br>体積にある',
+      b:'色ガラスは塗られていない。金属が<em>溶けこんでいる</em>。だから割っても断面まで色がついているし、削っても色は落ちない。<br><br>そして色の濃さを決めるのは、<em>光がガラスの中を通った距離</em>だ。厚いところを通るほど、吸われる光が多くなる。これを<em>ランベルト・ベールの法則</em>という。<br><br>だから同じガラスで作ったびんでも、肉厚なところは濃く、薄いところは淡く見える。コップの底が濃く見えるのは、そこがいちばん厚いからだ。',
+      fig:'<svg viewBox="0 0 420 200"><defs><marker id="ar1" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="rgba(168,220,246,.85)"/></marker></defs><text class="fl" x="0" y="12">同じ色ガラス。光が通る距離だけを変える</text><text class="fl" x="56" y="40">通 る 距 離</text><text class="fl" x="200" y="40">残 る 光</text><line x1="22" y1="72" x2="50" y2="72" stroke="rgba(168,220,246,.85)" stroke-width="1.3" marker-end="url(#ar1)"/><text class="fl" x="0" y="76">&#215;1</text><rect x="56" y="60" width="34" height="24" fill="rgba(70,150,190,.30)" stroke="rgba(150,205,235,.42)"/><rect x="200" y="68" width="124" height="8" rx="1" fill="none" stroke="rgba(168,220,246,.20)"/><rect x="200" y="68" width="74" height="8" rx="1" fill="rgba(168,220,246,.85)"/><text class="fl" x="336" y="76">60%</text><line x1="22" y1="110" x2="50" y2="110" stroke="rgba(168,220,246,.85)" stroke-width="1.3" marker-end="url(#ar1)"/><text class="fl" x="0" y="114">&#215;2</text><rect x="56" y="98" width="68" height="24" fill="rgba(70,150,190,.30)" stroke="rgba(150,205,235,.42)"/><rect x="200" y="106" width="124" height="8" rx="1" fill="none" stroke="rgba(168,220,246,.20)"/><rect x="200" y="106" width="45" height="8" rx="1" fill="rgba(168,220,246,.85)"/><text class="fl" x="336" y="114">36%</text><line x1="22" y1="148" x2="50" y2="148" stroke="rgba(168,220,246,.85)" stroke-width="1.3" marker-end="url(#ar1)"/><text class="fl" x="0" y="152">&#215;3</text><rect x="56" y="136" width="102" height="24" fill="rgba(70,150,190,.30)" stroke="rgba(150,205,235,.42)"/><rect x="200" y="144" width="124" height="8" rx="1" fill="none" stroke="rgba(168,220,246,.20)"/><rect x="200" y="144" width="27" height="8" rx="1" fill="rgba(168,220,246,.85)"/><text class="fl" x="336" y="152">22%</text><text class="fl fa" x="0" y="190">厚さが2倍になると、残る光は2乗で減る</text></svg>',
+      s:'透過率 T = exp(−α·c·d)（α は吸光係数、c は濃度、d は光路長）。濃度が同じでも光路長が倍になれば透過率は2乗で減る。コバルトはソーダ石灰ガラスに 0.025〜0.1% 加えるだけで濃い青になる（ガラスの着色／Wikipedia）。この場面の色は、コバルトの吸収スペクトル（535・590・645nm に吸収極大）から透過スペクトルを計算し、それを色に変換して表示している。'
+    }
+  },
+  {
+    key:'redox',
+    tagT:'変 わ る',
+    narrK:'',
+    meter:'窯 の 空 気',
+    narr:[
+      '同じ金属を同じだけ入れても、色が変わってしまうことがある。',
+      '鉄を入れたガラスは、青緑になることもあれば、淡い黄になることもある。',
+      'ここから先は、<em>窯の口から中をのぞいている</em>。ガラスは火の中にある。',
+      '色を決めるのは、窯の空気だ。<em>酸素が多いか少ないか</em>で、鉄のすがたが変わる。',
+      ['右の空気口をつまんで回すと、窯に入る空気の量が変わる。','sm']
+    ],
+    guide:'右の空気口を つまんで回す',
+    rv:{
+      k:'S C E N E  0 2',
+      h:'同じ鉄でも、電子の数で色が変わる',
+      b:'ガラスに溶けた金属は、電子をいくつか手放した姿——<em>イオン</em>になっている。酸素の少ない窯では、鉄は電子をひとつ多く持った<em>Fe²⁺</em>になり、赤から赤外を吸って<em>青緑</em>に見える。酸素の多い窯では<em>Fe³⁺</em>になり、紫のあたりを吸って<em>淡い黄</em>になる。入れたものは同じ鉄だ。<br><br>だから古いガラスの色は、レシピだけでは決まらない。火のまわし方、燃料、置いた場所。<em>窯の癖がそのまま色になる</em>。',
+      fig:'<svg viewBox="0 0 420 216"><defs><linearGradient id="sp" x1="0" x2="1"><stop offset="0" stop-color="#6b4ad0"/><stop offset=".22" stop-color="#3a7fe0"/><stop offset=".44" stop-color="#3fc06a"/><stop offset=".66" stop-color="#e8d84a"/><stop offset="1" stop-color="#d2423a"/></linearGradient></defs><text class="fl" x="0" y="12">入れた鉄の量は、どちらも同じ</text><text class="fl" x="0" y="36">400nm 紫</text><text class="fl" x="232" y="36">赤 700nm</text><text class="fl fw" x="0" y="62">Fe&#178;&#8314;　酸素のすくない窯</text><rect x="0" y="72" width="286" height="18" fill="url(#sp)" opacity=".85"/><rect x="214" y="72" width="72" height="18" fill="rgba(4,7,11,.80)"/><text class="fl" x="214" y="107">赤と赤外を吸う</text><rect x="312" y="68" width="26" height="26" rx="2" fill="#5fa99f"/><text class="fl" x="346" y="86">青緑</text><text class="fl fw" x="0" y="144">Fe&#179;&#8314;　酸素のおおい窯</text><rect x="0" y="154" width="286" height="18" fill="url(#sp)" opacity=".85"/><rect x="0" y="154" width="46" height="18" fill="rgba(4,7,11,.80)"/><text class="fl" x="0" y="189">紫のあたりを吸う</text><rect x="312" y="150" width="26" height="26" rx="2" fill="#d6d49b"/><text class="fl" x="346" y="168">淡い黄</text><text class="fl fa" x="0" y="213">窯の空気が、鉄のすがたを決めている</text></svg>',
+      s:'酸化鉄(II)（FeO）をガラスに添加すると青緑色になる（ガラスの着色／Wikipedia）。Fe²⁺ は近赤外から赤にかけて強い吸収を持ち、Fe³⁺ は紫〜紫外側に吸収を持つため淡黄色を呈する。両者の比は融解中の酸素分圧（炉内雰囲気）で決まり、同一組成でも雰囲気によって色が変化する。マンガンは鉄による緑色を打ち消す脱色剤として古くから使われてきた。'
+    }
+  },
+  {
+    key:'gold',
+    tagT:'育 て る',
+    narrK:'',
+    meter:'再 加 熱',
+    narr:[
+      '金を溶かしたガラスは、冷やしただけの時点では、ほとんど無色だ。',
+      '金はちゃんと入っている。でも、散らばったままでは色にならない。',
+      'もう一度ゆっくり温めると、散っていた金が集まって<em>小さな粒に育つ</em>。',
+      '粒はあまりに小さいので、粒そのものは見えない。見えるのは色だけだ。',
+      ['ボタンを<em>押しているあいだだけ</em>粒が育つ。好きなところで手をはなして。','sm']
+    ],
+    guide:'押しているあいだ、窯で温めなおす',
+    rv:{
+      k:'S C E N E  0 3',
+      h:'これは、イオンではなく粒の色',
+      b:'金赤ガラスの色は、ここまでの<em>イオンの吸収とはしくみが違う</em>。ガラスの中に育った数十ナノメートルの金の粒が、その大きさに応じた波長の光と共振して吸う（表面プラズモン共鳴）。<br><br>だから色は<em>粒の大きさで決まる</em>。育ちすぎると吸う波長がずれ、紫から褐色に沈んで濁る。<br><br>必要な金は全体の<em>0.001%ほど</em>。金赤が古くからいちばん高価で、いちばん失敗しやすい色だったのは、温めるのをやめるその一瞬で色が決まってしまうからだ。',
+      fig:'<svg viewBox="0 0 420 196"><text class="fl" x="0" y="12">金の粒を育てる。入れた金の量は変えない</text><circle cx="44" cy="52" r="2.5" fill="rgba(255,217,160,.18)" stroke="rgba(255,217,160,.55)"/><rect x="21" y="78" width="46" height="26" rx="2" fill="none" stroke="rgba(190,206,220,.26)"/><text class="fl" x="24" y="122">4nm</text><text class="fl" x="20" y="137">ほぼ無色</text><circle cx="148" cy="52" r="7" fill="#c0485a" stroke="rgba(255,217,160,.55)"/><rect x="125" y="78" width="46" height="26" rx="2" fill="#c0485a" stroke="rgba(190,206,220,.26)"/><text class="fl" x="128" y="122">20nm</text><text class="fl" x="124" y="137">ルビー</text><circle cx="252" cy="52" r="10" fill="#a83f63" stroke="rgba(255,217,160,.55)"/><rect x="229" y="78" width="46" height="26" rx="2" fill="#a83f63" stroke="rgba(190,206,220,.26)"/><text class="fl" x="232" y="122">35nm</text><text class="fl" x="228" y="137">ルビー</text><circle cx="356" cy="52" r="15" fill="#6b4258" stroke="rgba(255,217,160,.55)"/><rect x="333" y="78" width="46" height="26" rx="2" fill="#6b4258" stroke="rgba(190,206,220,.26)"/><text class="fl" x="336" y="122">55nm</text><text class="fl" x="332" y="137">濁る</text><path d="M126 152 L126 160 L278 160 L278 152" fill="none" stroke="rgba(168,220,246,.5)"/><text class="fl fa" x="0" y="186">この幅だけが、澄んだルビー色になる</text></svg>',
+      s:'金は約10ppm（0.001%）で強いルビー色を示し、発色は金粒子のサイズと分散によって起こる（ガラスの着色／Wikipedia）。これはコロイド着色と呼ばれ、金ナノ粒子の表面プラズモン共鳴による吸収で、粒径が大きくなるほど吸収極大が長波長側へ移動し、同時に散乱が増えて濁る。溶融時には金はイオンとして分散しており無色で、再加熱（ストライキング）によって核生成と粒成長が進んで初めて発色する。この場面では吸収極大の位置と幅を粒径の関数として与え、そこから色を計算している。'
+    }
+  },
+  {
+    key:'fluoro',
+    tagT:'返 す',
+    narrK:'お ま け',
+    meter:'紫 外 線',
+    narr:[
+      'ここまでは、ガラスが<em>光を吸う</em>話だった。最後は、ガラスが<em>光を出す</em>話。',
+      'ウランを少し入れたガラスは、ふつうの明かりの下では淡い黄緑色をしている。',
+      'ところが紫外線を当てると、ガラス自身が鮮やかな緑に光りはじめる。',
+      '目に見えない紫外線を吸って、<em>目に見える緑の光に変えて</em>出しているのだ。',
+      ['右のレバーで紫外線を強めて、ライトをガラスの上で動かしてみて。','sm']
+    ],
+    guide:'右のレバーで紫外線を強める ／ 画面をなぞってライトを動かす',
+    rv:{
+      k:'S C E N E  0 4',
+      h:'吸った光を、別の色で返す',
+      b:'ふつうの着色は、吸った光が熱になって終わる。ところがウランガラスは、吸った紫外線のエネルギーの一部を、<em>目に見える緑の光として出し直す</em>。これが<em>蛍光</em>だ。<br><br>出てくる光は、吸った光より必ずエネルギーが低い。紫外線を吸って緑を返せても、その逆はできない。<br><br>19世紀末から20世紀前半によく作られ、独特の黄緑から「ウランガラス」と呼ばれる。<em>吸う色</em>と<em>出す色</em>、ガラスは両方できる。',
+      fig:'<svg viewBox="0 0 420 206"><defs><marker id="ar2" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="rgba(168,220,246,.85)"/></marker></defs><defs><linearGradient id="sp2" x1="0" x2="1"><stop offset="0" stop-color="#2b1f52"/><stop offset=".16" stop-color="#6b4ad0"/><stop offset=".38" stop-color="#3a7fe0"/><stop offset=".58" stop-color="#3fc06a"/><stop offset=".78" stop-color="#e8d84a"/><stop offset="1" stop-color="#d2423a"/></linearGradient><marker id="ar3" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="rgba(130,235,140,.95)"/></marker></defs><text class="fl" x="0" y="12">ウランガラスの中で起きていること</text><text class="fl fw" x="18" y="42">入 る ・ 紫外線</text><line x1="68" y1="54" x2="68" y2="112" stroke="rgba(168,220,246,.85)" stroke-width="1.4" marker-end="url(#ar2)"/><text class="fl" x="168" y="42" fill="rgba(140,240,150,.95)">出 る ・ 緑</text><line x1="214" y1="112" x2="214" y2="54" stroke="rgba(130,235,140,.95)" stroke-width="1.6" marker-end="url(#ar3)"/><rect x="0" y="118" width="380" height="16" fill="url(#sp2)" opacity=".85"/><text class="fl" x="0" y="152">300nm</text><text class="fl" x="54" y="152">365</text><text class="fl" x="202" y="152">520</text><text class="fl" x="340" y="152">700nm</text><line x1="68" y1="172" x2="208" y2="172" stroke="rgba(168,220,246,.45)" stroke-dasharray="3 3" marker-end="url(#ar2)"/><text class="fl fa" x="0" y="196">出る光は、入る光より必ず波長が長い</text></svg>',
+      s:'蛍光は、紫外線を吸収して励起された電子が、一部のエネルギーを熱として失ったのち可視光として放出する現象。放出される光は吸収した光より必ず波長が長くなる（ストークスシフト）。ウランをガラスに加えると蛍光黄色または蛍光緑を示す（ガラスの着色／Wikipedia）。この場面では、紫外線が当たった範囲だけ緑の発光を加算して描いている。'
+    }
+  }
+];
+
+var FINALE={
+  k:'色 が つ く',
+  h:'透明もまた、色のひとつだった',
+  b:'ガラスに色がつくしくみは、ひととおりではなかった。イオンが波長を選んで吸い、ナノの粒が光と共振し、ウランは吸った光を別の色で返す。<br><br>そして気づいてほしいのは、<em>無色のガラスも作られた色だ</em>ということ。砂にはもともと鉄が混ざっているので、ふつうに溶かせばガラスは緑になる。あの緑を打ち消すために、わざわざマンガンなどを足している。<br><br>窓ガラスを横から見ると、うっすら緑色をしている。<em>透明は、努力してたどりついた色</em>なのだ。',
+  fig:'<svg viewBox="0 0 420 200"><defs><marker id="ar4" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="rgba(168,220,246,.55)"/></marker></defs><text class="fl" x="0" y="12">同じ一枚の板ガラスを、二方向から見る</text><rect x="0" y="34" width="150" height="104" rx="2" fill="rgba(140,190,170,.10)" stroke="rgba(190,220,210,.40)"/><text class="fl" x="0" y="158">正面から</text><text class="fl" x="0" y="173">ほとんど無色</text><line x1="172" y1="86" x2="228" y2="86" stroke="rgba(168,220,246,.55)" stroke-dasharray="3 3" marker-end="url(#ar4)"/><rect x="248" y="34" width="18" height="104" rx="1" fill="#4e8f72" stroke="rgba(190,220,210,.45)"/><text class="fl" x="234" y="158">小口から</text><text class="fl" x="234" y="173">はっきり緑</text><text class="fl fw" x="286" y="80">砂に混じった</text><text class="fl fw" x="286" y="95">鉄の色</text><text class="fl fa" x="0" y="196">小口は光の通る距離が長いので、色が濃く見える</text></svg>',
+  s:'ソーダ石灰ガラスの原料となる珪砂には不純物として鉄が含まれるため、無処理では緑色に着色する。二酸化マンガンは古くから脱色剤（いわゆる「ガラスメーカーの石鹸」）として用いられ、現在は過マンガン酸ナトリウムなども使われる。少量のコバルトやセレンでも脱色できる（ガラスの着色／Wikipedia）。板ガラスを小口から見ると緑色に見えるのは、光路長が長くなり残存する鉄の吸収が積算されるためである。'
+};
+
+var T_MIN=0, T_MAX=100;
+
+/* ════════════ 3. 状態 ════════════ */
+var mode='chapter';
+var sceneIdx=0;
+/* 発表用：?s=N でその場面だけを開く（1始まり）。終わったら章一覧へ戻る。 */
+var DEMO=parseInt(((location.search||'').match(/[?&]s=(\d+)/)||[])[1]||'0',10)||0;
+var playing=false;
+var gen=0;
+
+var dial=30, dialGoal=30;
+var plateYaw=0;      /* 場面ごとの、ガラスの向き */
+/* レバーの位置 → 入れる量（%）。少ないところを細かく動かせるようにする */
+function cncOf(v){ return 0.004+Math.pow(v/100,1.9)*0.40; }
+var pressing=false, ptrX=0, ptrY=0;
+var progress=0, doneTimer=0;
+
+var dropped=false, dropT=0, sawThin=false, sawThick=false;   /* 場面1 */
+var curKey='co', tried={};                                   /* 場面2 */
+var sawRed=false, sawOx=false;                               /* 場面3 */
+var rubyHold=0, rubyFound=false, goldPeakSeen=0;             /* 場面4 */
+var uvX=0, uvOn=0, fluoSeen=0;                               /* 場面5 */
+
+var curAbs=[0,0,0], curT=null;
+
+/* ════════════ 4. 描画基盤 ════════════ */
+var renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.setClearColor(0x04060a,1);
+document.getElementById('view').appendChild(renderer.domElement);
+
+/* ══════ 冷えたガラスを叩く ══════
+   触れた場所で音程が少し変わる。倍音の比は、実際の板や鐘に近い並びにしてある。 */
+function tapRing(nx){
+  var a=audio(); if(!a) return;
+  var t=a.currentTime, base=1460+(nx-0.5)*300;
+  var g=a.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.13,t+0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+1.3);
+  var lp=a.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=6500;
+  g.connect(lp); lp.connect(a.destination);
+  var P=[[1,1],[2.76,0.46],[5.40,0.20],[8.93,0.09]];
+  for(var i=0;i<P.length;i++){
+    var o=a.createOscillator(); o.type='sine';
+    o.frequency.setValueAtTime(base*P[i][0],t);
+    var pg=a.createGain();
+    pg.gain.setValueAtTime(P[i][1],t);
+    pg.gain.exponentialRampToValueAtTime(0.0001,t+1.3/(1+i*0.85));
+    o.connect(pg); pg.connect(g); o.start(t); o.stop(t+1.45);
+  }
+}
+(function(){
+  var cv=renderer.domElement, last=0;
+  cv.addEventListener('pointerdown',function(e){
+    try{
+      if(typeof mode!=='undefined' && mode!=='play') return;
+      if(window.__tapCold && !window.__tapCold()) return;     /* 熱いあいだは鳴らさない */
+      var now=performance.now(); if(now-last<110) return; last=now;
+      var r=cv.getBoundingClientRect();
+      var nx=(e.clientX-r.left)/r.width, ny=(e.clientY-r.top)/r.height;
+      if(Math.abs(nx-0.5)>0.21 || Math.abs(ny-0.5)>0.30) return;  /* ガラスのあたりだけ */
+      tapRing(nx);
+    }catch(err){}
+  },{passive:true});
+})();
+
+
+var scene=new THREE.Scene();
+var camera=new THREE.PerspectiveCamera(40,window.innerWidth/window.innerHeight,0.1,140);
+camera.position.set(0,0,6.6);
+var camTarget=new THREE.Vector3(0,0,0);
+var camPos=new THREE.Vector3(0,0,6.6);
+var camGoal=new THREE.Vector3(0,0,6.6);
+var mx=0,my=0,tmx=0,tmy=0;
+
+var bg=new THREE.Group();
+scene.add(bg);
+
+var deepMat=new THREE.ShaderMaterial({
+  uniforms:{uTime:{value:0},uWarm:{value:0},uUV:{value:0}},
+  depthWrite:false,
+  vertexShader:[
+    'varying vec2 vUv;',
+    'void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }'
+  ].join('\n'),
+  fragmentShader:[
+    'varying vec2 vUv; uniform float uTime; uniform float uWarm; uniform float uUV;',
+    'float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }',
+    'float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);',
+    ' return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }',
+    'void main(){',
+    ' vec2 p=vUv-0.5; float d=length(p*vec2(1.45,1.0));',
+    ' float core=smoothstep(0.92,0.02,d);',
+    ' vec3 cool=mix(vec3(0.009,0.016,0.026),vec3(0.044,0.092,0.134),core*0.9);',
+    ' vec3 warm=mix(vec3(0.034,0.014,0.006),vec3(0.210,0.086,0.030),core*0.95);',
+    ' vec3 uvc=mix(vec3(0.014,0.008,0.030),vec3(0.060,0.028,0.130),core*0.95);',
+    ' vec3 col=mix(cool,warm,uWarm);',
+    ' col=mix(col,uvc,uUV);',
+    ' float n=noise(vUv*3.1+vec2(uTime*0.019,uTime*0.012));',
+    ' col+=vec3(0.018,0.034,0.050)*n*core*(1.0-uWarm*0.5);',
+    ' float g=hash(vUv*vec2(1920.0,1080.0)+uTime);',
+    ' col+=(g-0.5)*0.012;',
+    ' gl_FragColor=vec4(col,1.0); }'
+  ].join('\n')
+});
+var deepPlane=new THREE.Mesh(new THREE.PlaneGeometry(110,78),deepMat);
+deepPlane.position.z=-32; bg.add(deepPlane);
+
+var beams=[];
+function beam(x,y,z,w,h,color,op,rot){
+  var mat=new THREE.ShaderMaterial({
+    uniforms:{uColor:{value:new THREE.Color(color)},uOp:{value:op},uTime:{value:0},uBoost:{value:0}},
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader:[
+      'varying vec2 vUv; uniform vec3 uColor; uniform float uOp; uniform float uTime; uniform float uBoost;',
+      'void main(){',
+      ' float cx=1.0-abs(vUv.x-0.5)*2.0; cx=pow(clamp(cx,0.0,1.0),2.5);',
+      ' float cy=sin(vUv.y*3.14159); cy=pow(clamp(cy,0.0,1.0),1.25);',
+      ' float pulse=0.8+0.2*sin(uTime*0.42+vUv.y*2.1);',
+      ' gl_FragColor=vec4(uColor,cx*cy*uOp*pulse*(1.0+uBoost)); }'
+    ].join('\n')
+  });
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
+  m.position.set(x,y,z);
+  if(rot) m.rotation.z=rot;
+  bg.add(m); beams.push(m); return m;
+}
+beam(-6.8,0.5,-15,2.9,32,0x4a90c4,0.22,0.10);
+beam(6.1,-0.7,-17,2.1,32,0x6fb3d9,0.18,-0.08);
+beam(-2.6,1.1,-19,3.4,36,0x3f86b6,0.19,0.62);
+beam(3.0,-1.0,-18,2.6,36,0x7cc0e4,0.16,-0.55);
+beam(-9.4,2.0,-16,1.9,34,0x5aa3cf,0.14,0.95);
+beam(9.6,1.3,-14,1.5,34,0x9ad2ef,0.13,-1.02);
+
+var PN=140;
+var pGeo=new THREE.BufferGeometry();
+var pArr=new Float32Array(PN*3);
+var pSeed=[];
+for(var i=0;i<PN;i++){
+  var px=(Math.random()-0.5)*30, py=(Math.random()-0.5)*18, pz=-3-Math.random()*20;
+  pArr[i*3]=px; pArr[i*3+1]=py; pArr[i*3+2]=pz;
+  pSeed.push({x:px,y:py,sp:0.05+Math.random()*0.2,ph:Math.random()*6.28,am:0.18+Math.random()*0.6});
+}
+pGeo.setAttribute('position',new THREE.BufferAttribute(pArr,3));
+bg.add(new THREE.Points(pGeo,new THREE.PointsMaterial({
+  color:0x9fd6f5,size:0.046,transparent:true,opacity:0.42,
+  blending:THREE.AdditiveBlending,depthWrite:false
+})));
+
+function makeEnv(){
+  var S=1024,faces=[];
+  for(var i=0;i<6;i++){
+    var c=document.createElement('canvas'); c.width=c.height=S;
+    var g=c.getContext('2d');
+    var gr=g.createLinearGradient(0,0,0,S);
+    if(i===2){ gr.addColorStop(0,'#1a2f42'); gr.addColorStop(1,'#0b1722'); }
+    else if(i===3){ gr.addColorStop(0,'#04070b'); gr.addColorStop(1,'#020406'); }
+    else { gr.addColorStop(0,'#0f1e2b'); gr.addColorStop(.55,'#070e15'); gr.addColorStop(1,'#03060a'); }
+    g.fillStyle=gr; g.fillRect(0,0,S,S);
+    function bar(x,y,w,h,rot,peak){
+      g.save(); g.translate(x,y); g.rotate(rot);
+      var lg=g.createLinearGradient(-w/2,0,w/2,0);
+      lg.addColorStop(0,'rgba(120,180,225,0)');
+      lg.addColorStop(0.33,'rgba(172,217,250,'+(peak*0.30)+')');
+      lg.addColorStop(0.47,'rgba(232,248,255,'+peak+')');
+      lg.addColorStop(0.53,'rgba(255,255,255,'+peak+')');
+      lg.addColorStop(0.67,'rgba(172,217,250,'+(peak*0.30)+')');
+      lg.addColorStop(1,'rgba(120,180,225,0)');
+      g.fillStyle=lg; g.fillRect(-w/2,-h/2,w,h); g.restore();
+    }
+    function spot(x,y,r,peak){
+      var rg=g.createRadialGradient(x,y,0,x,y,r);
+      rg.addColorStop(0,'rgba(255,255,255,'+peak+')');
+      rg.addColorStop(0.24,'rgba(216,241,255,'+(peak*0.55)+')');
+      rg.addColorStop(0.62,'rgba(140,195,235,'+(peak*0.13)+')');
+      rg.addColorStop(1,'rgba(90,150,200,0)');
+      g.fillStyle=rg; g.fillRect(x-r,y-r,r*2,r*2);
+    }
+    if(i===0){ bar(S*0.30,S*0.46,S*0.15,S*1.6,0.30,1.0); bar(S*0.72,S*0.38,S*0.08,S*1.5,-0.42,0.86); spot(S*0.52,S*0.22,S*0.30,0.52); }
+    else if(i===1){ bar(S*0.62,S*0.50,S*0.17,S*1.7,-0.22,0.96); bar(S*0.24,S*0.60,S*0.07,S*1.4,0.55,0.74); spot(S*0.70,S*0.76,S*0.26,0.44); }
+    else if(i===2){ bar(S*0.50,S*0.44,S*0.28,S*1.8,0.0,1.0); bar(S*0.50,S*0.44,S*1.8,S*0.13,0.0,0.9); spot(S*0.50,S*0.44,S*0.46,0.72); }
+    else if(i===3){ spot(S*0.50,S*0.50,S*0.36,0.11); }
+    else if(i===4){ bar(S*0.37,S*0.48,S*0.12,S*1.6,0.18,0.93); bar(S*0.78,S*0.44,S*0.06,S*1.5,-0.30,0.70); spot(S*0.20,S*0.30,S*0.24,0.38); }
+    else { bar(S*0.46,S*0.52,S*0.19,S*1.7,-0.14,0.88); bar(S*0.16,S*0.40,S*0.055,S*1.4,0.68,0.62); spot(S*0.82,S*0.64,S*0.22,0.36); }
+    faces.push(c);
+  }
+  var t=new THREE.CubeTexture(faces);
+  t.needsUpdate=true; t.minFilter=THREE.LinearFilter; t.magFilter=THREE.LinearFilter;
+  return t;
+}
+var envMap=makeEnv();
+scene.environment=envMap;
+
+var rt=new THREE.WebGLRenderTarget(1024,1024,{
+  minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat
+});
+
+var U={
+  uScene:{value:rt.texture}, uEnv:{value:envMap},
+  uRefraction:{value:0.9}, uDispersion:{value:0.6}, uFresnel:{value:2.05},
+  uGloss:{value:1.3},
+  uAbs:{value:new THREE.Vector3(0,0,0)},     /* RGB別の吸収係数 */
+  uThick:{value:1.0},                        /* 光路長（相対） */
+  uWedge:{value:0.0},                        /* 1 なら左右で厚さが変わる */
+  uHaze:{value:0.0},                         /* 濁り（粒が大きいとき） */
+  uFluo:{value:0.0}, uFluoPt:{value:new THREE.Vector2(0.5,0.5)},
+  uCam:{value:new THREE.Vector3()}
+};
+
+var GLASS_VS=[
+  'varying vec3 vWN; varying vec3 vWP; varying vec4 vS; varying vec3 vVN; varying vec2 vU;',
+  'void main(){',
+  ' vU=uv;',
+  ' vec4 wp=modelMatrix*vec4(position,1.0);',
+  ' vWP=wp.xyz; vWN=normalize(mat3(modelMatrix)*normal);',
+  ' vVN=normalize(normalMatrix*normal);',
+  ' vec4 mv=viewMatrix*wp; vS=projectionMatrix*mv; gl_Position=vS; }'
+].join('\n');
+
+var GLASS_FS=[
+  'uniform sampler2D uScene; uniform samplerCube uEnv;',
+  'uniform float uRefraction,uDispersion,uFresnel,uGloss,uThick,uWedge,uHaze,uFluo;',
+  'uniform vec3 uAbs; uniform vec2 uFluoPt; uniform vec3 uCam;',
+  'varying vec3 vWN; varying vec3 vWP; varying vec4 vS; varying vec3 vVN; varying vec2 vU;',
+  'void main(){',
+  ' vec3 N=normalize(vWN); vec3 V=normalize(uCam-vWP);',
+  ' if(!gl_FrontFacing) N=-N;',
+  ' vec2 su=(vS.xy/vS.w)*0.5+0.5;',
+  ' vec3 NV=normalize(vVN);',
+  ' vec2 off=NV.xy*uRefraction*0.17;',
+  ' float d=uDispersion*0.026;',
+  ' vec2 uR=clamp(su-off*(1.0+d),vec2(0.002),vec2(0.998));',
+  ' vec2 uG=clamp(su-off,vec2(0.002),vec2(0.998));',
+  ' vec2 uB=clamp(su-off*(1.0-d),vec2(0.002),vec2(0.998));',
+  ' vec3 refr=vec3(texture2D(uScene,uR).r,texture2D(uScene,uG).g,texture2D(uScene,uB).b);',
+  /* ランベルト・ベール：通った距離だけ吸われる */
+  ' float th=uThick*mix(1.0,0.25+0.75*vU.x,uWedge);',
+  ' vec3 trans=exp(-uAbs*th);',
+  ' refr*=trans;',
+  ' float fres=pow(1.0-clamp(dot(N,V),0.0,1.0),uFresnel);',
+  ' vec3 refl=textureCube(uEnv,reflect(-V,N)).rgb;',
+  ' refl=pow(refl,vec3(0.78))*1.95;',
+  ' float lum=dot(refl,vec3(0.299,0.587,0.114));',
+  ' refl+=refl*smoothstep(0.34,0.95,lum)*1.6;',
+  ' vec3 col=mix(refr,refl,clamp(fres*0.94+0.09,0.0,1.0));',
+  ' vec3 P0=vec3(-4.5,5.5,4.5); vec3 P1=vec3(4.8,1.0,-3.2);',
+  ' vec3 P2=vec3(-2.0,-4.2,3.0); vec3 P3=vec3(3.2,4.6,-1.5);',
+  ' vec3 B0=normalize(normalize(P0-vWP)+V);',
+  ' vec3 B1=normalize(normalize(P1-vWP)+V);',
+  ' vec3 B2=normalize(normalize(P2-vWP)+V);',
+  ' vec3 B3=normalize(normalize(P3-vWP)+V);',
+  ' float n0=max(dot(N,B0),0.0), n1=max(dot(N,B1),0.0);',
+  ' float n2=max(dot(N,B2),0.0), n3=max(dot(N,B3),0.0);',
+  ' float sp=pow(n0,900.0)*1.5+pow(n0,120.0)*0.34',
+  '        +pow(n1,900.0)*0.9+pow(n1,120.0)*0.20',
+  '        +pow(n2,900.0)*0.6+pow(n2,120.0)*0.14',
+  '        +pow(n3,900.0)*0.8+pow(n3,120.0)*0.18;',
+  ' col+=vec3(1.0,0.99,0.97)*sp*uGloss*(1.0-uHaze*0.6);',
+  ' float edge=pow(1.0-abs(dot(N,V)),4.0);',
+  /* フチは光路長が長いので濃く出る */
+  ' col+=mix(vec3(0.62,0.86,1.0),trans*vec3(0.9,1.0,1.0),0.55)*edge*0.55;',
+  /* 濁り：粒が大きくなると散乱して白っぽくなる */
+  ' if(uHaze>0.001){',
+  '   col=mix(col,mix(vec3(0.46,0.40,0.38),trans*1.4,0.45),uHaze*0.72);',
+  ' }',
+  /* 蛍光：紫外線が当たった範囲だけ自分で光る */
+  ' if(uFluo>0.001){',
+  '   float dp=distance(vU,uFluoPt);',
+  '   float f=smoothstep(0.42,0.02,dp)*uFluo;',
+  '   col+=vec3(0.42,1.0,0.30)*f*1.25;',
+  '   col+=vec3(0.16,0.42,0.12)*uFluo*0.35;',
+  ' }',
+  ' float a=clamp(0.15+fres*0.78+edge*0.55+uHaze*0.42',
+  '   +(1.0-min(1.0,(trans.r+trans.g+trans.b)/3.0))*0.42',
+  '   +uFluo*0.35,0.0,1.0);',
+  ' gl_FragColor=vec4(col,a); }'
+].join('\n');
+
+var glassMat=new THREE.ShaderMaterial({
+  uniforms:U, transparent:true, side:THREE.DoubleSide,
+  vertexShader:GLASS_VS, fragmentShader:GLASS_FS
+});
+glassMat.depthWrite=false;
+
+/* ════════════ 5. 舞台 ════════════ */
+var stage=new THREE.Group();
+scene.add(stage);
+scene.add(new THREE.AmbientLight(0x3a4a5a,0.55));
+var keyL=new THREE.DirectionalLight(0xdaeeff,2.0); keyL.position.set(-4,5.5,5); scene.add(keyL);
+var rimL=new THREE.DirectionalLight(0x8fc4e8,1.5); rimL.position.set(5,1,-4); scene.add(rimL);
+
+var work=new THREE.Group(); stage.add(work);
+
+/* 板（全場面で使う） */
+var PLW=2.35, PLH=1.58, PLT=0.30;
+
+/* ---- ガラスの後ろの光 ----
+   ここから出た光がガラスを通り、吸い残りが色として見える。
+   背景（bg）に入れるので、ガラスが参照する「向こうがわの絵」に写る。 */
+var lbC=document.createElement('canvas'); lbC.width=lbC.height=256;
+(function(){
+  var g=lbC.getContext('2d');
+  /* まるいにじみではなく、四角いライトボックス。
+     ガラスを光にかざして見ている状態にする */
+  g.filter='blur(16px)';
+  g.fillStyle='rgba(250,250,246,1)';
+  g.beginPath();
+  var r=16,x=30,y=30,w=196,h=196;
+  g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r);
+  g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); g.fill();
+  g.filter='none';
+})();
+var lampTex=new THREE.CanvasTexture(lbC);
+var lampMat=new THREE.MeshBasicMaterial({map:lampTex,transparent:true,opacity:0.82,depthWrite:false});
+var lampPanel=new THREE.Mesh(new THREE.PlaneGeometry(6.4,4.6),lampMat);
+lampPanel.position.set(0,0,-2.9);
+lampPanel.renderOrder=-5;
+bg.add(lampPanel);
+/* まわりのにじみ。光の箱に見えるように */
+var lampHaloM=new THREE.MeshBasicMaterial({map:lampTex,transparent:true,opacity:0.10,
+  blending:THREE.AdditiveBlending,depthWrite:false});
+var lampHalo=new THREE.Mesh(new THREE.PlaneGeometry(8.6,6.2),lampHaloM);
+lampHalo.position.set(0,0,-3.0);
+lampHalo.renderOrder=-6;
+bg.add(lampHalo);
+/* 左が薄く右が厚いくさび形。厚みのちがいを形で見せる。
+   箱の頂点の z をずらすだけなので、UV はそのまま使える。 */
+var plateGeo=new THREE.BoxGeometry(PLW,PLH,PLT);
+(function(){
+  var pa=plateGeo.attributes.position;
+  for(var i=0;i<pa.count;i++){
+    var x=pa.getX(i);
+    var f=0.26+0.74*(x/PLW+0.5);      /* 左 26% → 右 100% */
+    pa.setZ(i, pa.getZ(i)*f);
+  }
+  pa.needsUpdate=true;
+  plateGeo.computeVertexNormals();
+})();
+var plate=new THREE.Mesh(plateGeo,glassMat);
+plate.renderOrder=2;
+work.add(plate);
+
+/* 落とす着色剤の粒 */
+var grainG=new THREE.Group(); work.add(grainG);
+var grains=[];
+
+/* ガラスの中の金の粒 */
+var GOLDN=150;
+var goldGeo=new THREE.BufferGeometry();
+var goldArr=new Float32Array(GOLDN*3);
+for(var gi=0;gi<GOLDN;gi++){
+  goldArr[gi*3]=(Math.random()-0.5)*PLW*0.92;
+  goldArr[gi*3+1]=(Math.random()-0.5)*PLH*0.92;
+  goldArr[gi*3+2]=(Math.random()-0.5)*PLT*0.7;
+}
+goldGeo.setAttribute('position',new THREE.BufferAttribute(goldArr,3));
+var goldMat=new THREE.PointsMaterial({
+  color:0xffd79a,size:0.02,transparent:true,opacity:0.0,
+  blending:THREE.AdditiveBlending,depthWrite:false
+});
+goldMat.depthTest=false;
+var goldPts=new THREE.Points(goldGeo,goldMat);
+goldPts.renderOrder=6;
+work.add(goldPts);
+
+/* ---- 金の粒の拡大図 ----
+   ガラスの中では見えない大きさなので、横に丸くのぞき窓を置いて見せる。 */
+var zoomG=new THREE.Group(); zoomG.visible=false; work.add(zoomG);
+var ZR=0.44, ZX=-1.98, ZY=0.58;
+var zoomBack=new THREE.Mesh(new THREE.CircleGeometry(ZR,48),
+  new THREE.MeshBasicMaterial({color:0x090d14,transparent:true,opacity:0.92,depthWrite:false}));
+zoomBack.position.set(ZX,ZY,0.52); zoomBack.renderOrder=8;
+zoomBack.material.depthTest=false; zoomG.add(zoomBack);
+var zoomRing=new THREE.Mesh(new THREE.TorusGeometry(ZR,0.009,8,64),
+  new THREE.MeshBasicMaterial({color:0x9fc4e0,transparent:true,opacity:0.5,depthWrite:false}));
+zoomRing.position.set(ZX,ZY,0.53); zoomRing.renderOrder=9;
+zoomRing.material.depthTest=false; zoomG.add(zoomRing);
+/* のぞき窓とガラスをつなぐ線 */
+var zoomLead=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.006,0.006),
+  new THREE.MeshBasicMaterial({color:0x9fc4e0,transparent:true,opacity:0.30,depthWrite:false}));
+zoomLead.position.set(ZX+ZR+0.30,ZY-0.22,0.52); zoomLead.rotation.z=0.30;
+zoomLead.renderOrder=9; zoomLead.material.depthTest=false; zoomG.add(zoomLead);
+/* 粒。まんなかから広がるように置く */
+/* かたよらないよう、ぐるりと等間隔に置いてから少しずらす */
+var ZN=12, zoomDots=[];
+for(var zi=0;zi<ZN;zi++){
+  var za=zi*2.399+Math.random()*0.5;
+  var zr=Math.sqrt((zi+0.6)/ZN)*ZR*0.68;
+  var zm=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),
+    new THREE.MeshBasicMaterial({color:0xf0b27a,transparent:true,opacity:0.0,depthWrite:false}));
+  zm.material.depthTest=false; zm.renderOrder=10;
+  zm.position.set(ZX+Math.cos(za)*zr, ZY+Math.sin(za)*zr, 0.54);
+  zm.userData.k=0.72+Math.random()*0.56;
+  zoomG.add(zm); zoomDots.push(zm);
+}
+
+/* ---- 窯をのぞく窓（「変わる」） ----
+   還元＝酸素がすくない。すすけた炎。
+   酸化＝酸素がおおい。澄んだ炎。 */
+var kilnG=new THREE.Group(); kilnG.visible=false; work.add(kilnG);
+/* 窯の火は背景側に置く。こうするとガラス越しにも透けて見える */
+var kilnFire=new THREE.Group(); kilnFire.visible=false; bg.add(kilnFire);
+var KR=0.44, KX=-1.98, KY=0.58;
+var kilnBack=new THREE.Mesh(new THREE.CircleGeometry(KR,48),
+  new THREE.MeshBasicMaterial({color:0x0b0a08,transparent:true,opacity:0.94,depthWrite:false}));
+kilnBack.position.set(KX,KY,0.52); kilnBack.renderOrder=8;
+kilnBack.material.depthTest=false; kilnBack.visible=false;
+var kilnRing=new THREE.Mesh(new THREE.TorusGeometry(KR,0.009,8,64),
+  new THREE.MeshBasicMaterial({color:0x9fc4e0,transparent:true,opacity:0.5,depthWrite:false}));
+kilnRing.position.set(KX,KY,0.53); kilnRing.renderOrder=9;
+kilnRing.material.depthTest=false; kilnRing.visible=false;
+var kilnLead=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.006,0.006),
+  new THREE.MeshBasicMaterial({color:0x9fc4e0,transparent:true,opacity:0.30,depthWrite:false}));
+kilnLead.position.set(KX+KR+0.30,KY-0.22,0.52); kilnLead.rotation.z=0.30;
+kilnLead.visible=false;
+/* 炎。ぼかした炎型を何枚か重ねて、ゆらす */
+var flameC=document.createElement('canvas'); flameC.width=256; flameC.height=512;
+(function(){
+  var g=flameC.getContext('2d');
+  /* 炎の輪郭。下がふくらみ、上がすぼまる */
+  function body(g,w,top,bot){
+    g.beginPath();
+    g.moveTo(128,bot);
+    g.bezierCurveTo(128-w,bot-56, 128-w*0.82,(top+bot)*0.46, 128-w*0.20,top+54);
+    g.bezierCurveTo(128-w*0.06,top+20, 128,top+8, 128,top);
+    g.bezierCurveTo(128,top+10, 128+w*0.10,top+26, 128+w*0.26,top+60);
+    g.bezierCurveTo(128+w*0.86,(top+bot)*0.47, 128+w,bot-50, 128,bot);
+    g.closePath();
+  }
+  /* 外炎：やわらかく、上ほど薄い */
+  g.filter='blur(8px)';
+  var g1=g.createLinearGradient(0,500,0,20);
+  g1.addColorStop(0,'rgba(255,236,206,0.95)');
+  g1.addColorStop(0.34,'rgba(255,214,168,0.72)');
+  g1.addColorStop(0.72,'rgba(255,186,138,0.30)');
+  g1.addColorStop(1,'rgba(255,170,130,0)');
+  g.fillStyle=g1; body(g,86,10,498); g.fill();
+  /* 内炎：細く明るい芯 */
+  g.filter='blur(6px)';
+  var g2=g.createLinearGradient(0,496,0,150);
+  g2.addColorStop(0,'rgba(255,255,255,0.98)');
+  g2.addColorStop(0.46,'rgba(255,250,236,0.62)');
+  g2.addColorStop(1,'rgba(255,240,220,0)');
+  g.fillStyle=g2; body(g,38,120,494); g.fill();
+  /* 根もとの光だまり */
+  g.filter='blur(16px)';
+  var g3=g.createRadialGradient(128,480,0,128,480,92);
+  g3.addColorStop(0,'rgba(255,248,232,0.85)');
+  g3.addColorStop(1,'rgba(255,220,180,0)');
+  g.fillStyle=g3; g.fillRect(16,390,224,122);
+})();
+var flameTex=new THREE.CanvasTexture(flameC);
+var flameM=[], flames=[];
+for(var fi=0;fi<13;fi++){
+  var fm=new THREE.MeshBasicMaterial({color:0xffa83c,transparent:true,opacity:0.0,
+    blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  fm.depthTest=true;
+  fm.map=flameTex;
+  var fme=new THREE.Mesh(new THREE.PlaneGeometry(0.17,0.34),fm);
+  fme.renderOrder=-2;
+  fme.userData.k=0.62+Math.random()*0.70;
+  fme.position.set((fi-6)*0.42+(Math.random()-0.5)*0.22, -1.62, -2.50-fi*0.012);
+  fme.scale.set(3.0,6.4*fme.userData.k,1);
+  fme.userData.ph=Math.random()*6.283;
+  fme.userData.h=0.75+Math.random()*0.55;
+  fme.userData.x0=(fi-3)*0.78;
+  kilnFire.add(fme); flames.push(fme); flameM.push(fm);
+}
+/* すす（還元のとき出る） */
+var sootC=document.createElement('canvas'); sootC.width=sootC.height=64;
+(function(){
+  var g=sootC.getContext('2d');
+  var rg=g.createRadialGradient(32,32,0,32,32,32);
+  rg.addColorStop(0,'rgba(255,255,255,0.9)');
+  rg.addColorStop(0.45,'rgba(255,255,255,0.38)');
+  rg.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=rg; g.fillRect(0,0,64,64);
+})();
+var sootM=new THREE.MeshBasicMaterial({color:0x151210,transparent:true,opacity:0.0,
+  depthWrite:false,map:new THREE.CanvasTexture(sootC)});
+sootM.depthTest=false;
+var soots=[];
+for(var si=0;si<16;si++){
+  var sm=new THREE.Mesh(new THREE.PlaneGeometry(0.22+Math.random()*0.20,0.22),sootM);
+  sm.renderOrder=-3; sm.material.depthTest=true;
+  sm.position.set((Math.random()-0.5)*4.6, -1.9+Math.random()*3.4, -2.44);
+  sm.scale.setScalar(0.9+Math.random()*1.1);
+  sm.userData.ph=Math.random()*6.283;
+  sm.userData.x0=sm.position.x;
+  kilnFire.add(sm); soots.push(sm);
+}
+
+/* 窯口。耐火れんがのアーチごしに、炉の中を見ている */
+var mouthC=document.createElement('canvas'); mouthC.width=1024; mouthC.height=682;
+(function(){
+  var g=mouthC.getContext('2d');
+  g.fillStyle='#1a1512'; g.fillRect(0,0,1024,682);
+  /* れんがの目地 */
+  g.strokeStyle='rgba(255,230,200,0.045)'; g.lineWidth=2;
+  for(var ry=0;ry<682;ry+=42){
+    g.beginPath(); g.moveTo(0,ry); g.lineTo(1024,ry); g.stroke();
+    var off=((ry/42)%2)*62;
+    for(var rx=off;rx<1024;rx+=124){
+      g.beginPath(); g.moveTo(rx,ry); g.lineTo(rx,ry+42); g.stroke();
+    }
+  }
+  /* 口をくりぬく。上は半円、下は角 */
+  var OX=512, OW=238, OB=556, OT=264;
+  g.globalCompositeOperation='destination-out';
+  g.beginPath();
+  g.moveTo(OX-OW,OB); g.lineTo(OX-OW,OT);
+  g.arc(OX,OT,OW,Math.PI,0); g.lineTo(OX+OW,OB); g.closePath();
+  g.fill();
+  g.globalCompositeOperation='source-over';
+  /* 口のふちが熱で光る */
+  g.save();
+  g.beginPath();
+  g.moveTo(OX-OW,OB); g.lineTo(OX-OW,OT);
+  g.arc(OX,OT,OW,Math.PI,0); g.lineTo(OX+OW,OB); g.closePath();
+  g.lineWidth=26; g.strokeStyle='rgba(255,150,60,0.20)'; g.filter='blur(14px)'; g.stroke();
+  g.lineWidth=7;  g.strokeStyle='rgba(255,196,120,0.40)'; g.filter='blur(3px)';  g.stroke();
+  g.restore();
+})();
+var mouthMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(mouthC),
+  transparent:true,opacity:0.0,depthWrite:false});
+var kilnMouth=new THREE.Mesh(new THREE.PlaneGeometry(12.6,8.4),mouthMat);
+kilnMouth.position.set(0,0,-2.05); kilnMouth.renderOrder=-1;
+bg.add(kilnMouth); kilnMouth.visible=false;
+
+/* 紫外線ライト */
+var uvG=new THREE.Group(); work.add(uvG); uvG.visible=false;
+var uvBody=new THREE.Mesh(
+  new THREE.CylinderGeometry(0.068,0.082,0.60,18),
+  new THREE.MeshStandardMaterial({color:0x8e97a8,metalness:0.82,roughness:0.30,envMap:envMap})
+);
+uvBody.rotation.x=Math.PI*0.5;
+uvBody.position.set(0,0,1.82);
+uvG.add(uvBody);
+/* 発光面。ここから紫が出ているように見せる */
+var uvLens=new THREE.Mesh(
+  new THREE.CircleGeometry(0.068,20),
+  new THREE.MeshBasicMaterial({color:0xb79aff,transparent:true,opacity:0.0,
+    blending:THREE.AdditiveBlending,depthWrite:false})
+);
+uvLens.position.set(0,0,1.515); uvLens.renderOrder=11;
+uvG.add(uvLens);
+var uvGrip=new THREE.Mesh(
+  new THREE.TorusGeometry(0.086,0.013,8,24),
+  new THREE.MeshStandardMaterial({color:0x3a4252,metalness:0.6,roughness:0.5,envMap:envMap})
+);
+uvGrip.position.set(0,0,1.98);
+uvG.add(uvGrip);
+var uvCone=new THREE.Mesh(
+  new THREE.ConeGeometry(0.62,1.25,24,1,true),
+  new THREE.MeshBasicMaterial({
+    color:0x9a6cff,transparent:true,opacity:0.0,
+    blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide
+  })
+);
+uvCone.rotation.x=-Math.PI*0.5;
+uvCone.position.set(0,0,0.80);
+uvG.add(uvCone);
+/* ガラスから出ていく緑。紫外線が当たった場所から、こちらへ広がる */
+var outC=document.createElement('canvas'); outC.width=outC.height=128;
+(function(){
+  var g=outC.getContext('2d');
+  var rg=g.createRadialGradient(64,64,0,64,64,64);
+  rg.addColorStop(0,'rgba(132,246,112,0.62)');
+  rg.addColorStop(0.3,'rgba(104,228,96,0.30)');
+  rg.addColorStop(1,'rgba(90,220,90,0)');
+  g.fillStyle=rg; g.fillRect(0,0,128,128);
+})();
+var outMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(outC),
+  transparent:true,opacity:0.0,blending:THREE.AdditiveBlending,depthWrite:false});
+outMat.depthTest=false;
+var uvOut=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.3),outMat);
+uvOut.position.set(0,0,0.42); uvOut.renderOrder=12;
+work.add(uvOut); uvOut.visible=false;
+/* 出ていく向きを示す細い筋 */
+var outRayM=new THREE.MeshBasicMaterial({color:0x8cf078,transparent:true,opacity:0.0,
+  blending:THREE.AdditiveBlending,depthWrite:false});
+outRayM.depthTest=false;
+var outRays=[];
+for(var oi=0;oi<7;oi++){
+  var orm=new THREE.Mesh(new THREE.BoxGeometry(0.005,0.005,0.78),outRayM);
+  orm.renderOrder=12;
+  orm.userData.a=(oi/7)*6.283;
+  work.add(orm); outRays.push(orm);
+}
+
+/* 窯の雰囲気を示す泡 */
+var bubG=new THREE.Group(); work.add(bubG);
+var bubs=[];
+for(var bi=0;bi<26;bi++){
+  var bm=new THREE.Mesh(
+    new THREE.SphereGeometry(0.022+Math.random()*0.030,8,6),
+    new THREE.MeshBasicMaterial({color:0xdfefff,transparent:true,opacity:0.0,depthWrite:false})
+  );
+  bm.position.set((Math.random()-0.5)*PLW*0.86,(Math.random()-0.5)*PLH*0.86,(Math.random()-0.5)*PLT*0.6);
+  bubG.add(bm);
+  bubs.push({m:bm,sp:0.07+Math.random()*0.14,ph:Math.random()*6.28});
+}
+
+/* ════════════ 6. 音 ════════════ */
+var actx=null, hum=null, humG=null, humF=null;
+function audio(){
+  if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; } }
+  if(actx.state==='suspended') actx.resume();
+  return actx;
+}
+function noiseBuf(a,dur,pw){
+  var n=Math.floor(a.sampleRate*dur), b=a.createBuffer(1,n,a.sampleRate), d=b.getChannelData(0);
+  for(var i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,pw||1.6);
+  return b;
+}
+function humOn(){
+  var a=audio(); if(!a||hum) return;
+  hum=a.createOscillator();
+  hum.type='sine'; hum.frequency.value=110;
+  humF=a.createBiquadFilter(); humF.type='lowpass'; humF.frequency.value=700;
+  humG=a.createGain(); humG.gain.value=0.0;
+  hum.connect(humF); humF.connect(humG); humG.connect(a.destination);
+  hum.start();
+}
+function humOff(){
+  if(!hum) return;
+  try{ humG.gain.setTargetAtTime(0,actx.currentTime,0.15); var h=hum; setTimeout(function(){try{h.stop();}catch(e){}},450); }catch(e){}
+  hum=null; humG=null; humF=null;
+}
+function humSet(v){
+  if(!humG||!actx) return;
+  humG.gain.setTargetAtTime(0.010+v*0.028,actx.currentTime,0.10);
+  hum.frequency.setTargetAtTime(92+v*180,actx.currentTime,0.12);
+}
+function sndPing(f,vol){
+  var a=audio(); if(!a) return;
+  var o=a.createOscillator(), g=a.createGain();
+  o.type='sine'; o.frequency.value=f||1180;
+  g.gain.setValueAtTime(0.0001,a.currentTime);
+  g.gain.exponentialRampToValueAtTime(vol||0.10,a.currentTime+0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.9);
+  o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+1.0);
+}
+function sndDrop(){
+  var a=audio(); if(!a) return;
+  var s=a.createBufferSource(); s.buffer=noiseBuf(a,0.3,2.0);
+  var f=a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=600;
+  var g=a.createGain(); g.gain.value=0.22;
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+  var o=a.createOscillator(), og=a.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(260,a.currentTime);
+  o.frequency.exponentialRampToValueAtTime(90,a.currentTime+0.4);
+  og.gain.setValueAtTime(0.0001,a.currentTime);
+  og.gain.exponentialRampToValueAtTime(0.11,a.currentTime+0.02);
+  og.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.5);
+  o.connect(og); og.connect(a.destination); o.start(); o.stop(a.currentTime+0.55);
+}
+function sndSwitch(){
+  var a=audio(); if(!a) return;
+  var s=a.createBufferSource(); s.buffer=noiseBuf(a,0.08,2.6);
+  var f=a.createBiquadFilter(); f.type='bandpass'; f.frequency.value=2800; f.Q.value=1.8;
+  var g=a.createGain(); g.gain.value=0.11;
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+}
+function sndChord(){
+  var a=audio(); if(!a) return;
+  var fs=[523.25,659.25,783.99];
+  for(var i=0;i<fs.length;i++){
+    var o=a.createOscillator(), g=a.createGain();
+    o.type='sine'; o.frequency.value=fs[i];
+    var tt=a.currentTime+i*0.05;
+    g.gain.setValueAtTime(0.0001,tt);
+    g.gain.exponentialRampToValueAtTime(0.055,tt+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,tt+1.3);
+    o.connect(g); g.connect(a.destination); o.start(tt); o.stop(tt+1.4);
+  }
+}
+function sndBuzz(on){
+  var a=audio(); if(!a) return;
+  var o=a.createOscillator(), g=a.createGain();
+  o.type='sawtooth'; o.frequency.value=on?96:72;
+  var f=a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=380;
+  g.gain.setValueAtTime(0.0001,a.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.05,a.currentTime+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.35);
+  o.connect(f); f.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+0.4);
+}
+
+/* ════════════ 7. UI ════════════ */
+var markEls=[];
+function tPos(T){ return (T-T_MIN)/(T_MAX-T_MIN); }
+function buildScale(list){
+  for(var i=0;i<markEls.length;i++) elTS.removeChild(markEls[i]);
+  markEls=[];
+  for(var j=0;j<list.length;j++){
+    var d=document.createElement('div');
+    d.className='tmark';
+    d.innerHTML='<b>'+list[j].l+'</b><i></i>';
+    d.style.bottom=(tPos(list[j].t)*100)+'%';
+    d.setAttribute('data-t',list[j].t);
+    elTS.appendChild(d); markEls.push(d);
+  }
+}
+var scaleFmt=function(v){ return Math.round(v); };
+var scaleUnit='';
+function updScale(val){
+  var p=Math.max(0,Math.min(1,tPos(val)));
+  elTFill.style.height=(p*100)+'%';
+  elTNow.style.bottom=(p*100)+'%';
+  elTNowV.innerHTML=scaleFmt(val);
+  for(var i=0;i<markEls.length;i++){
+    var mt=parseFloat(markEls[i].getAttribute('data-t'));
+    if(val>=mt) markEls[i].classList.add('hit');
+    else markEls[i].classList.remove('hit');
+  }
+}
+function setPin(el,wx,wy,dx,dy,html){
+  if(!html){ el.classList.remove('on'); return; }
+  var v=new THREE.Vector3(wx,wy,0);
+  v.project(camera);
+  el.style.left=((v.x*0.5+0.5)*window.innerWidth+(dx||0))+'px';
+  el.style.top=((-v.y*0.5+0.5)*window.innerHeight+(dy||0))+'px';
+  el.innerHTML=html;
+  el.classList.add('on');
+}
+function setMeter(v,alt){
+  var p=Math.round(Math.max(0,Math.min(1,v))*100);
+  elFill.style.width=p+'%';
+  elVal.textContent=p+'%';
+  if(alt) elFill.classList.add('hot'); else elFill.classList.remove('hot');
+}
+
+/* 透過スペクトル帯 */
+var specBars=[];
+(function(){
+  for(var i=0;i<NB;i++){
+    var b=document.createElement('i');
+    var c=LW[i];
+    b.style.background='rgb('+Math.round(c[0]*255)+','+Math.round(c[1]*255)+','+Math.round(c[2]*255)+')';
+    b.style.height='100%';
+    elSBars.appendChild(b);
+    specBars.push(b);
+  }
+})();
+function drawSpec(T){
+  for(var i=0;i<NB;i++){
+    var h=Math.max(1,Math.round(T[i]*100));
+    specBars[i].style.height=h+'%';
+    specBars[i].style.opacity=(0.30+T[i]*0.70);
+  }
+}
+
+/* 着色剤パレット */
+var palBtns=[];
+function buildPal(){
+  elPal.innerHTML=''; palBtns=[];
+  for(var i=0;i<PAL_KEYS.length;i++){
+    (function(key){
+      var cdef=COLORANT[key];
+      var col=hex3(seeColor(transmit(cdef.a,2.6)));
+      var b=document.createElement('button');
+      b.className='sw'+(key===curKey?' sel':'');
+      b.innerHTML='<u style="background:'+col+'"></u><b>'+cdef.n+'</b>';
+      b.addEventListener('click',function(){
+        curKey=key; sndSwitch();
+        /* 「溶かす」の場では、選んだ瞬間にその粉が落ちる */
+        if(SCENES[sceneIdx].key==='dissolve'){
+          while(grains.length){ grainG.remove(grains[0].m); grains.shift(); }
+          dropGrains(true);
+        }else{ tried[key]=1; }
+        for(var k=0;k<palBtns.length;k++){
+          palBtns[k].classList.remove('sel');
+          if(tried[PAL_KEYS[k]]) palBtns[k].classList.add('done');
+        }
+        b.classList.add('sel');
+      });
+      elPal.appendChild(b); palBtns.push(b);
+    })(PAL_KEYS[i]);
+  }
+}
+
+/* ════════════ 8. 進行 ════════════ */
+function clearStage(){
+  dial=30; dialGoal=30; progress=0; doneTimer=0; plateYaw=0.30;
+  if(typeof knobEnable==='function') knobEnable(false);
+  pressing=false;
+  dropped=false; dropT=0; sawThin=false; sawThick=false;
+  curKey='co'; tried={};
+  sawRed=false; sawOx=false;
+  rubyHold=0; rubyFound=false; goldPeakSeen=0;
+  uvX=0; uvOn=0; fluoSeen=0;
+
+  while(grainG.children.length) grainG.remove(grainG.children[0]);
+  grains=[];
+  goldMat.opacity=0; goldMat.size=0.02;
+  uvG.visible=false; uvCone.material.opacity=0;
+  if(typeof kilnFire!=='undefined'){ kilnFire.visible=false; kilnMouth.visible=false;
+    mouthMat.opacity=0; lampMat.opacity=0.82; }
+  if(typeof elHold!=='undefined'){
+    heating=false; holdScene=false; dampScene=false;
+    elHold.classList.remove('on','hot'); elDamp.classList.remove('on','grab');
+  }
+  if(typeof uvOut!=='undefined'){ uvOut.visible=false; outRayM.opacity=0;
+    for(var orq=0;orq<outRays.length;orq++) outRays[orq].visible=false; }
+  for(var i=0;i<bubs.length;i++) bubs[i].m.material.opacity=0;
+
+  plate.scale.set(1,1,1);
+  plate.rotation.set(0,0,0);
+  work.position.set(0,0,0);
+
+  U.uAbs.value.set(0,0,0);
+  U.uThick.value=1.0; U.uWedge.value=1.0; U.uHaze.value=0;
+  if(typeof zoomG!=='undefined') zoomG.visible=false;
+  if(typeof kilnG!=='undefined') kilnG.visible=false;
+  U.uFluo.value=0; U.uFluoPt.value.set(0.5,0.5);
+  deepMat.uniforms.uWarm.value=0; deepMat.uniforms.uUV.value=0;
+  elFill.style.width='0%'; elVal.textContent='0%';
+  elFill.classList.remove('hot');
+  elGauge.classList.remove('on'); elTS.classList.remove('on');
+  elSpec.classList.remove('on'); elPal.classList.remove('on');
+  elPinA.classList.remove('on'); elPinB.classList.remove('on');
+  gRow1.classList.remove('warn'); gRow2.classList.remove('warn');
+  drawSpec(transmit(function(){return 0;},1));
+  humOff();
+}
+function buildProg(){
+  elProg.innerHTML='';
+  for(var i=0;i<SCENES.length;i++){
+    var d=document.createElement('div');
+    d.className='pdot'+(i===sceneIdx?' now':(i<sceneIdx?' done':''));
+    elProg.appendChild(d);
+  }
+}
+var narrTimers=[];
+function clearNarrTimers(){ for(var i=0;i<narrTimers.length;i++) clearTimeout(narrTimers[i]); narrTimers=[]; }
+function renderNarr(kicker,lines,btnLabel){
+  clearNarrTimers();
+  hideNext();
+  elNarrK.textContent=kicker||'';
+  elNarrK.classList.remove('vis');
+  elNarrL.innerHTML='';
+  elNarrGo.classList.remove('vis');
+  elNarrGo.innerHTML=(btnLabel||'つ づ け る')+'<span>›</span>';
+  narrTimers.push(setTimeout(function(){ elNarrK.classList.add('vis'); },400));
+  for(var i=0;i<lines.length;i++){
+    var raw=lines[i];
+    var txt=(typeof raw==='string')?raw:raw[0];
+    var cls=(typeof raw==='string')?'':' '+raw[1];
+    var dv=document.createElement('div');
+    dv.className='narr-line'+cls;
+    dv.innerHTML=txt;
+    elNarrL.appendChild(dv);
+    (function(node,delay){ narrTimers.push(setTimeout(function(){ node.classList.add('vis'); },delay)); })(dv,900+i*1150);
+  }
+  narrTimers.push(setTimeout(function(){ elNarrGo.classList.add('vis'); },1100+lines.length*1150));
+  elNarr.classList.add('on');
+  elTag.classList.remove('on'); elGuide.classList.remove('on');
+  elMeter.classList.remove('on'); elProg.classList.remove('on');
+  elGauge.classList.remove('on'); elTS.classList.remove('on');
+  elSpec.classList.remove('on'); elPal.classList.remove('on');
+  elPinA.classList.remove('on'); elPinB.classList.remove('on');
+  if(typeof elPinC2!=='undefined'&&elPinC2) elPinC2.classList.remove('on');
+  if(typeof elTools!=='undefined'&&elTools) elTools.classList.remove('on');
+  if(typeof elHold!=='undefined'){ elHold.classList.remove('on','hot'); elDamp.classList.remove('on'); }
+}
+function showChapterIntro(){
+  mode='chapter'; playing=false;
+  renderNarr(CHAPTER_INTRO.k, CHAPTER_INTRO.lines, 'は じ め る');
+}
+/* 導入で言ったことを、そのまま画面の指示に引き継ぐ。
+   導入の最後が ['…してみて','sm'] の形のときだけ使い、
+   そうでなければ元の指示文を出す。やることが変わったら setGuide(n)。 */
+function narrInstr(sc){
+  var last=sc.narr[sc.narr.length-1];
+  if(!(last instanceof Array) || last[1]!=='sm') return null;
+  return String(last[0]).replace(/^\s+/,'');
+}
+function guideOf(sc,step){
+  var t=(sc.steps && sc.steps[step]) || null;
+  if(t) return t;
+  if(step===0) return narrInstr(sc) || sc.guide;
+  return null;
+}
+var guideStep=0;
+function setGuide(step){
+  if(step===guideStep) return;
+  var sc=SCENES[sceneIdx]; if(!sc) return;
+  var t=guideOf(sc,step); if(!t) return;
+  guideStep=step;
+  elGuide.style.opacity=0;
+  setTimeout(function(){ elGuide.innerHTML=t; elGuide.style.opacity=''; },420);
+}
+
+
+/* ══════ 導入のあいだ、文のとなりにつまみを見せる ══════ */
+function ghostKnob(){ return document.getElementById('gknob'); }
+function placeGhostKnob(){
+  var g=ghostKnob(), real=document.getElementById('tknob');
+  if(!g) return;
+  var sc=SCENES[sceneIdx];
+  /* つまみを使わない場面では出さない */
+  if(!real || !sc || sc.knob===false || mode!=='narr'){ g.classList.remove('on'); return; }
+  var lines=elNarr.querySelectorAll('.narr-line');
+  var line=lines.length?lines[lines.length-1]:null;
+  if(!line){ g.classList.remove('on'); return; }
+  var r=line.getBoundingClientRect();
+  g.style.transition=''; g.style.opacity='';
+  g.style.left=Math.min(r.right+110, window.innerWidth*0.66)+'px';
+  g.style.top=(window.innerHeight*0.5)+'px';
+  try{ g.querySelector('.kb').style.borderColor=getComputedStyle(real).borderColor; }catch(e){}
+  g.classList.add('on');
+}
+function flyGhostKnob(){
+  var g=ghostKnob();
+  if(!g || !g.classList.contains('on')) return;
+  /* 本物のつまみは、場面が始まってから値に応じて置かれる。
+     その位置が決まってから飛ばさないと、別のところへ着いてしまう。 */
+  setTimeout(function(){
+    var real=document.getElementById('tknob');
+    var x=window.innerWidth*0.93, y=window.innerHeight*0.5;
+    if(real){
+      var rr=real.getBoundingClientRect();
+      if(rr.width>2 && rr.height>2){ x=rr.left+rr.width/2; y=rr.top+rr.height/2; }
+    }
+    g.style.transition='left 1.15s cubic-bezier(.3,.7,.3,1),top 1.15s cubic-bezier(.3,.7,.3,1),opacity .55s ease .75s';
+    g.style.left=x+'px'; g.style.top=y+'px'; g.style.opacity='0';
+    setTimeout(function(){ g.classList.remove('on'); g.style.transition=''; g.style.opacity=''; },1500);
+  },220);
+}
+
+
+/* ══════ 体験は自動で終わらせない。納得したら押してもらう ══════ */
+/* 各章にある「つぎへ」（左下・ガラスの作り）をそのまま使う。
+   自前のボタンは作らない。二つ出ないように、これ一つに寄せる。 */
+function readyNext(){
+  try{
+    var tn=document.getElementById('tNext'); if(!tn) return;
+    var tools=document.getElementById('tools');
+    if(tools) tools.classList.add('on');
+    tn.style.display='';
+  }catch(e){}
+}
+function hideNext(){
+  try{
+    var tn=document.getElementById('tNext');
+    if(tn && tn.getAttribute('data-hide')==='1') tn.style.display='none';
+  }catch(e){}
+}
+
+function showNarration(){
+  if(sceneIdx<0||sceneIdx>=SCENES.length) sceneIdx=0;
+  mode='narr'; playing=false;
+  var sc=SCENES[sceneIdx];
+  renderNarr(sc.narrK, sc.narr, 'つ づ け る');
+  setTimeout(placeGhostKnob, 900+(sc.narr.length-1)*1150);
+}
+
+function startPlay(){
+  if(sceneIdx<0||sceneIdx>=SCENES.length) return;
+  var sc=SCENES[sceneIdx];
+  mode='play'; gen++;
+  hideNext();
+  (function(g){ setTimeout(function(){ if(g===gen && mode==='play') readyNext(); },300); })(gen);
+  flyGhostKnob();
+  elNarr.classList.remove('on');
+  elReveal.classList.remove('on');
+  clearStage();
+  buildProg();
+
+  elTagT.textContent=sc.tagT;
+  guideStep=0; elGuide.style.opacity=''; elGuide.innerHTML=guideOf(sc,0);
+  if(sc.meter) elName.textContent=sc.meter;
+  var showPal=false;
+
+  if(sc.key==='dissolve'){
+    buildScale([{t:0,l:'ごく微量'},{t:34,l:'0.05%'},{t:100,l:'0.4%'}]);
+    scaleFmt=function(v){ return cncOf(v).toFixed(3); };
+    gK1.textContent='入 れ た 量'; gU1.innerHTML='%';
+    gK2.textContent='と お る 光'; gU2.innerHTML='%';
+    gNote.innerHTML='左が薄く 右が厚いガラス<br>下の見本から選んで落とす';
+    camGoal.set(0,0,6.1);
+    showPal=true;
+    dial=34; dialGoal=34;
+    knobEnable(true,function(v){ elKnobV.textContent=cncOf(v).toFixed(3); elKnobU.innerHTML='%'; });
+  }else if(sc.key==='ions'){
+    buildScale([{t:0,l:'うすい'},{t:100,l:'こい'}]);
+    scaleFmt=function(v){ return (Math.round((0.02+v*0.0028)*1000)/1000).toFixed(3); };
+    gK1.textContent='の う ど'; gU1.innerHTML='%';
+    gK2.textContent='と お る 光'; gU2.innerHTML='%';
+    gNote.innerHTML='厚さ 10mm で固定<br>溶かす金属を変える';
+    camGoal.set(0,0,6.0);
+    showPal=true;
+    dial=40; dialGoal=40;
+  }else if(sc.key==='redox'){
+    buildScale([{t:0,l:'還元（酸素すくない）'},{t:100,l:'酸化（酸素おおい）'}]);
+    scaleFmt=function(v){ return (v<50?'還 元':'酸 化'); };
+    gK1.textContent='Fe2+ の 割 合'; gU1.innerHTML='%';
+    gK2.textContent='と お る 光'; gU2.innerHTML='%';
+    gNote.innerHTML='鉄 0.4% を入れたガラス<br>入れた量は一度も変えていない';
+    knobEnable(false);
+    elDamp.classList.add('on'); dampScene=true;
+    camGoal.set(0,0,6.0);
+    dial=0; dialGoal=0; updDamp();
+  }else if(sc.key==='gold'){
+    knobEnable(false);
+    elHold.classList.add('on');
+    elHbtn.textContent='火 を 入 れ る';
+    holdScene=true;
+    elHredo.classList.remove('on');
+    buildScale([{t:0,l:'まだイオン'},{t:26,l:'ルビー 20nm'},{t:45,l:'ルビー 35nm'},{t:100,l:'育ちすぎ'}]);
+    scaleFmt=function(v){ return Math.round(2+v*0.78)+'nm'; };
+    gK1.textContent='金 の 粒 の 大 き さ'; gU1.innerHTML='nm';
+    gK2.textContent='と お る 光'; gU2.innerHTML='%';
+    gNote.innerHTML='金 0.001%（10ppm）<br>溶かしたあと再加熱する';
+    camGoal.set(0,0,6.0);
+    dial=0; dialGoal=0;
+  }else if(sc.key==='fluoro'){
+    knobEnable(true,function(v){ elKnobV.textContent=Math.round(v); elKnobU.innerHTML='%'; });
+    buildScale([{t:0,l:'消灯'},{t:100,l:'最大'}]);
+    scaleFmt=function(v){ return Math.round(v)+'%'; };
+    gK1.textContent='紫 外 線'; gU1.innerHTML='%';
+    gK2.textContent='蛍 光'; gU2.innerHTML='';
+    gNote.innerHTML='ウランガラス<br>365nm のライトを当てる';
+    camGoal.set(0,0,6.1);
+    uvG.visible=true;
+    dial=0; dialGoal=0;
+  }
+
+  buildPal();
+  var myGen=gen;
+  setTimeout(function(){
+    if(myGen!==gen) return;
+    elTag.classList.add('on');
+    elProg.classList.add('on');
+    if(!holdScene) elGuide.classList.add('on');
+    elGauge.classList.add('on');
+    if(!dampScene) elTS.classList.add('on');
+    elSpec.classList.add('on');
+    if(showPal) elPal.classList.add('on');
+    elTools.classList.add('on');
+    if(sc.meter) elMeter.classList.add('on');
+    playing=true;
+    humOn();
+  },900);
+}
+
+function toReveal(){
+  try{ var _tl=document.getElementById('tools'); if(_tl) _tl.classList.remove('on'); }catch(e){}
+  if(mode==='reveal') return;
+  mode='reveal'; playing=false; humOff();
+  elTag.classList.remove('on'); elGuide.classList.remove('on');
+  elMeter.classList.remove('on'); elGauge.classList.remove('on');
+  elTS.classList.remove('on'); elSpec.classList.remove('on');
+  elPal.classList.remove('on');
+  elPinA.classList.remove('on'); elPinB.classList.remove('on');
+  if(typeof elPinC2!=='undefined'&&elPinC2) elPinC2.classList.remove('on');
+  if(typeof elHold!=='undefined'){
+    heating=false; elHold.classList.remove('on','hot'); elDamp.classList.remove('on','grab');
+  }
+  if(typeof elTools!=='undefined'&&elTools) elTools.classList.remove('on');
+  var rv=SCENES[sceneIdx].rv;
+  elRvK.innerHTML=rv.k; elRvH.innerHTML=rv.h;
+  elRvB.innerHTML=rv.b; elRvS.innerHTML=rv.s;
+  elRvFig.innerHTML=rv.fig||'';
+  elNext.textContent=(DEMO>0)?(embedded?'章 一 覧 へ':'も ど る'):((sceneIdx<SCENES.length-1)?'つ ぎ へ':'お わ り に');
+  elReveal.classList.add('on');
+}
+function toFinale(){
+  mode='reveal'; playing=false; humOff();
+  elRvK.innerHTML=FINALE.k; elRvH.innerHTML=FINALE.h;
+  elRvB.innerHTML=FINALE.b; elRvS.innerHTML=FINALE.s;
+  elRvFig.innerHTML=FINALE.fig||'';
+  elNext.textContent=embedded?'章 一 覧 へ':'は じ め か ら';
+  elReveal.classList.add('on');
+  sceneIdx=-1;
+}
+
+elNarrGo.addEventListener('click',function(){
+  audio();
+  if(mode==='chapter'){ sceneIdx=0; showNarration(); }
+  else startPlay();
+});
+elAgain.addEventListener('click',function(){
+  elReveal.classList.remove('on');
+  setTimeout(startPlay,900);
+});
+elNext.addEventListener('click',function(){
+  elReveal.classList.remove('on');
+  if(DEMO>0){ if(embedded){ try{ parent.postMessage({hari:'done'},'*'); }catch(e){} return; }
+    setTimeout(function(){ sceneIdx=DEMO-1; showNarration(); },900); return; }
+  if(sceneIdx===-1){ if(embedded){ try{ parent.postMessage({hari:'done'},'*'); }catch(e){} return; } sceneIdx=0; setTimeout(showChapterIntro,1000); return; }
+  if(sceneIdx<SCENES.length-1){ sceneIdx++; setTimeout(showNarration,1000); }
+  else setTimeout(toFinale,900);
+});
+
+/* ════════════ 9. 入力 ════════════ */
+var ray=new THREE.Raycaster();
+var ndc=new THREE.Vector2();
+function pick(cx,cy,obj){
+  ndc.x=(cx/window.innerWidth)*2-1;
+  ndc.y=-(cy/window.innerHeight)*2+1;
+  ray.setFromCamera(ndc,camera);
+  var h=ray.intersectObject(obj);
+  return h.length?h[0]:null;
+}
+/* 粒を落とす */
+function dropGrains(force){
+  if(dropped&&!force) return;
+  dropped=true; dropT=0; sndDrop();
+  /* 落ちてくる粉を、選んだ金属の色にする */
+  var gcol=new THREE.Color(hex3(seeColor(transmit(COLORANT[curKey].a,3.4))));
+  gcol.offsetHSL(0,0.10,-0.10);
+  for(var i=0;i<34;i++){
+    var m=new THREE.Mesh(
+      new THREE.SphereGeometry(0.028+Math.random()*0.022,7,5),
+      new THREE.MeshBasicMaterial({color:gcol,transparent:true,opacity:0.95,depthWrite:false})
+    );
+    m.material.depthTest=false;
+    m.renderOrder=7;
+    var tx=(Math.random()-0.5)*PLW*0.84;
+    var tz=(Math.random()-0.5)*PLT*0.6;
+    m.position.set(tx,1.5+Math.random()*1.1,tz);
+    grainG.add(m);
+    grains.push({m:m,tx:tx,ty:(Math.random()-0.5)*PLH*0.78,tz:tz,sp:0.9+Math.random()*0.8,life:0});
+  }
+}
+function onDown(cx,cy){
+  if(!playing) return;
+  audio();
+  pressing=true; ptrX=cx; ptrY=cy;
+  var k=SCENES[sceneIdx].key;
+
+  if(k==='fluoro'){
+    var h=pick(cx,cy,plate);
+    if(h){
+      var lv=h.point.clone(); plate.worldToLocal(lv);
+      uvX=Math.max(-1,Math.min(1,lv.x/(PLW*0.5)));
+    }
+  }
+}
+function onMove(cx,cy){
+  tmx=(cx/window.innerWidth-0.5)*2;
+  tmy=(cy/window.innerHeight-0.5)*2;
+  if(playing && pressing){
+    /* 値はレバーで変える。画面をなぞるのは、ライトを動かすときだけ */
+    if(SCENES[sceneIdx].key==='fluoro'){
+      var h=pick(cx,cy,plate);
+      if(h){
+        var lv=h.point.clone(); plate.worldToLocal(lv);
+        uvX=Math.max(-1,Math.min(1,lv.x/(PLW*0.5)));
+      }
+    }
+  }
+  ptrX=cx; ptrY=cy;
+}
+function onUp(){ pressing=false; }
+
+/* 自分のタイミングで解説へ */
+var elTools=document.getElementById('tools');
+var elTNext=document.getElementById('tNext');
+elTNext.addEventListener('click',function(e){
+  e.preventDefault();
+  if(playing) toReveal();
+});
+
+/* ---- 火を入れる：押しているあいだだけ温める ---- */
+function heatOn(){
+  if(!playing||SCENES[sceneIdx].key!=='gold') return;
+  audio(); heating=true; elHold.classList.add('hot');
+  elHbtn.textContent='温 め て い る';
+}
+function heatOff(){
+  if(!heating) return;
+  heating=false; elHold.classList.remove('hot');
+  elHbtn.textContent=(dialGoal>0.5)?'も っ と 温 め る':'火 を 入 れ る';
+}
+elHbtn.addEventListener('mousedown',function(e){ heatOn(); e.preventDefault(); e.stopPropagation(); });
+elHbtn.addEventListener('touchstart',function(e){ heatOn(); e.preventDefault(); e.stopPropagation(); },{passive:false});
+window.addEventListener('mouseup',heatOff);
+window.addEventListener('touchend',heatOff);
+window.addEventListener('touchcancel',heatOff);
+elHbtn.addEventListener('mouseleave',heatOff);
+elHredo.addEventListener('click',function(e){
+  e.preventDefault(); e.stopPropagation();
+  heatOff(); dial=0; dialGoal=0; rubyHold=0;
+  elHbtn.textContent='火 を 入 れ る';
+  elHredo.classList.remove('on');
+});
+
+/* ---- 窯の空気口：つまんで回す ---- */
+var DSWEEP=128;                              /* ±128度まわる */
+function dampFrom(cx,cy){
+  var r=elDamp.getBoundingClientRect();
+  var ang=Math.atan2(cx-(r.left+r.width*0.5), (r.top+r.height*0.5)-cy)*180/Math.PI;
+  ang=Math.max(-DSWEEP,Math.min(DSWEEP,ang));
+  dialGoal=(ang+DSWEEP)/(DSWEEP*2)*100;
+}
+function dampDown(cx,cy){
+  if(!playing||SCENES[sceneIdx].key!=='redox') return;
+  audio(); dampDrag=true; elDamp.classList.add('grab'); dampFrom(cx,cy);
+}
+function dampMove(cx,cy){ if(dampDrag) dampFrom(cx,cy); }
+function dampUp(){ dampDrag=false; elDamp.classList.remove('grab'); }
+elDamp.addEventListener('mousedown',function(e){ dampDown(e.clientX,e.clientY); e.preventDefault(); e.stopPropagation(); });
+elDamp.addEventListener('touchstart',function(e){ if(e.touches[0]) dampDown(e.touches[0].clientX,e.touches[0].clientY); e.preventDefault(); e.stopPropagation(); },{passive:false});
+window.addEventListener('mousemove',function(e){ dampMove(e.clientX,e.clientY); });
+window.addEventListener('touchmove',function(e){ if(dampDrag&&e.touches[0]){ dampMove(e.touches[0].clientX,e.touches[0].clientY); e.preventDefault(); } },{passive:false});
+window.addEventListener('mouseup',dampUp);
+window.addEventListener('touchend',dampUp);
+function updDamp(){
+  var a=(dial/100)*(DSWEEP*2)-DSWEEP;
+  elDplate.style.transform='rotate('+a.toFixed(1)+'deg)';
+  var op=dial/100;
+  elDslit.style.height=(op*17).toFixed(1)+'px';
+  elDslit.style.opacity=(0.25+op*0.75).toFixed(2);
+  elDlab.innerHTML=(op<0.18)?'閉 じ て い る &middot; 還 元'
+    :(op>0.82?'開 い て い る &middot; 酸 化':'す こ し 開 い て い る');
+}
+
+/* ---- つまみ：つかんで上下に動かす ---- */
+var knobLive=false, knobDrag=false, knobFmt=null;
+function updKnob(){
+  if(!knobLive) return;
+  elKnob.style.bottom=((dialGoal-T_MIN)/(T_MAX-T_MIN)*100)+'%';
+  if(knobFmt) knobFmt(dialGoal);
+}
+function knobFromY(cy){
+  var r=elTS.getBoundingClientRect();
+  if(!r.height) return 0;
+  return Math.max(0,Math.min(1,1-(cy-r.top)/r.height));
+}
+function knobSetFrom(cy){
+  dialGoal=T_MIN+knobFromY(cy)*(T_MAX-T_MIN);
+  updKnob();
+}
+function knobDown(cy){
+  if(!knobLive||!playing) return;
+  knobDrag=true; elKnob.classList.add('grab');
+  knobSetFrom(cy);
+}
+function knobMove(cy){ if(knobDrag&&knobLive) knobSetFrom(cy); }
+function knobUp(){ knobDrag=false; elKnob.classList.remove('grab'); }
+function knobEnable(on,fmt){
+  knobLive=!!on; knobFmt=fmt||null;
+  var tn=document.getElementById('tnow');
+  if(tn) tn.style.display=on?'none':'';
+  if(on) elTS.classList.add('live'); else elTS.classList.remove('live');
+  updKnob();
+}
+elThit.addEventListener('mousedown',function(e){ knobDown(e.clientY); e.preventDefault(); e.stopPropagation(); });
+elKnob.addEventListener('mousedown',function(e){ knobDown(e.clientY); e.preventDefault(); e.stopPropagation(); });
+window.addEventListener('mousemove',function(e){ knobMove(e.clientY); });
+window.addEventListener('mouseup',knobUp);
+elThit.addEventListener('touchstart',function(e){ if(e.touches[0]) knobDown(e.touches[0].clientY); e.preventDefault(); e.stopPropagation(); },{passive:false});
+elKnob.addEventListener('touchstart',function(e){ if(e.touches[0]) knobDown(e.touches[0].clientY); e.preventDefault(); e.stopPropagation(); },{passive:false});
+window.addEventListener('touchmove',function(e){ if(knobDrag&&e.touches[0]){ knobMove(e.touches[0].clientY); e.preventDefault(); } },{passive:false});
+window.addEventListener('touchend',knobUp);
+var view=document.getElementById('view');
+view.addEventListener('mousedown',function(e){ onDown(e.clientX,e.clientY); });
+window.addEventListener('mousemove',function(e){ onMove(e.clientX,e.clientY); });
+window.addEventListener('mouseup',onUp);
+view.addEventListener('touchstart',function(e){
+  if(e.touches.length) onDown(e.touches[0].clientX,e.touches[0].clientY);
+  e.preventDefault();
+},{passive:false});
+window.addEventListener('touchmove',function(e){
+  if(e.touches.length) onMove(e.touches[0].clientX,e.touches[0].clientY);
+  e.preventDefault();
+},{passive:false});
+window.addEventListener('touchend',function(e){ onUp(); e.preventDefault(); },{passive:false});
+window.addEventListener('resize',function(){
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
+
+/* ════════════ 10. 場面 ════════════ */
+function applyColor(absFn,x){
+  curT=transmit(absFn,x);
+  var a=absRGB(absFn);
+  U.uAbs.value.set(a[0]*x,a[1]*x,a[2]*x);
+  U.uThick.value=1.0;
+  drawSpec(curT);
+  return curT;
+}
+
+function stepScene(dt,t){
+  if(!playing) return;
+  var k=SCENES[sceneIdx].key;
+  dial+=(dialGoal-dial)*Math.min(1,dt*(heating?9.0:5.5));
+  humSet(dial/100);
+  updScale(dial);
+
+  /* ── 場面1：溶けこむ ── */
+  if(k==='dissolve'){
+    var cdefD=COLORANT[curKey];
+    dropT+=dropped?dt:0;
+    var spread=dropped?Math.min(1,dropT/1.8):0;
+    var conc=cncOf(dial);
+    U.uThick.value=1.0;
+    var TD=applyColor(cdefD.a, Math.max(0.0001, conc*10*1.8*spread));
+    gV1.textContent=conc.toFixed(3);
+    gV2.textContent=Math.round(meanT(TD)*100);
+    gRow2.className='row'+(meanT(TD)<0.45?' warn':'');
+    if(dropped&&spread>0.8) tried[curKey]=1;
+    var cntD=0; for(var pkD in tried) if(tried[pkD]) cntD++;
+    setPin(elPinA,0,PLH*0.5+0.25,0,-26, !dropped
+      ? '下の見本から<em>選んで落とす</em>'
+      : (spread<0.95
+         ? '<em>溶けこんでいる</em>'
+         : '<em>'+cdefD.n+'</em>（'+cdefD.f+'）<br>'+cdefD.note));
+    setPin(elPinB,-PLW*0.5,-PLH*0.5+0.1,-96,54, spread>0.9
+      ? '左は薄く 右は厚い<br><em>光が長く通るほど濃い</em>'
+      : '');
+    progress=Math.max(progress,Math.min(1,cntD/4));
+    setMeter(progress,cntD>=4);
+    elName.textContent='た め し た 種 類  '+cntD;
+  }
+
+  /* ── 場面2：イオンの色見本 ── */
+  if(k==='ions'){
+    var cdef=COLORANT[curKey];
+    var conc2=0.02+dial*0.0028;
+    var x2=conc2*10*1.8;
+    var T2=applyColor(cdef.a,x2);
+    gV1.textContent=(Math.round(conc2*1000)/1000).toFixed(3);
+    gV2.textContent=Math.round(meanT(T2)*100);
+    gRow2.className='row'+(meanT(T2)<0.4?' warn':'');
+    tried[curKey]=1;
+    var cnt=0; for(var pk in tried) if(tried[pk]) cnt++;
+    setPin(elPinA,0,PLH*0.5+0.25,0,-26,
+      '<em>'+cdef.n+'</em>（'+cdef.f+'）<br>'+cdef.note);
+    setPin(elPinB,0,-PLH*0.5-0.2,0,34,
+      (curKey==='cd'||curKey==='se')
+        ? '左下の帯を見て<br><em>山ではなく崖になっている</em>'
+        : '左下の帯のへこみが<br><em>そのまま色になる</em>');
+    progress=Math.max(progress,Math.min(1,cnt/4));
+    setMeter(progress,cnt>=4);
+    elName.textContent='た め し た 種 類  '+cnt+' / 4';
+    if(cnt>=4){ doneTimer+=dt; if(doneTimer>1.9) readyNext(); }
+  }
+
+  /* ── 場面3：酸化と還元 ── */
+  if(k==='redox'){
+    /* 窯のようす。レバーが右（酸化）ほど、炎は澄んで青くなる */
+    kilnG.visible=true; kilnFire.visible=true; kilnMouth.visible=true;
+    updDamp();
+    lampMat.opacity+=(0.44-lampMat.opacity)*Math.min(1,dt*2.0);
+    mouthMat.opacity+=(0.96-mouthMat.opacity)*Math.min(1,dt*2.4);
+    setPin(elPinC2,0,1.62,0,-16,'<em>いま、ガラスは窯の中にいる</em>');
+    var ox=dial/100;
+    for(var fq=0;fq<flames.length;fq++){
+      var fe=flames[fq];
+      var sw=0.80+0.30*Math.sin(t*5.4+fe.userData.ph);
+      fe.scale.set(0.85+0.2*Math.sin(t*7.1+fe.userData.ph), fe.userData.h*sw*(0.78+ox*0.5), 1);
+      flameM[fq].color.setRGB(1.0-ox*0.72, 0.46+ox*0.28, 0.10+ox*0.90);
+      flameM[fq].opacity=(0.34+0.16*Math.sin(t*4.4+fe.userData.ph)*0.5)*(0.80+ox*0.30);
+      var fk=fe.userData.k;
+      fe.scale.y=6.4*fk*(0.74+0.34*Math.abs(Math.sin(t*2.3+fe.userData.ph*1.7)));
+      fe.scale.x=3.0*(0.90+0.14*Math.sin(t*3.3+fe.userData.ph));
+      fe.position.y=-1.62+(fe.scale.y-6.4*fk)*0.030;
+    }
+    sootM.opacity=(1-ox)*0.34;
+    for(var sq=0;sq<soots.length;sq++){
+      var so=soots[sq];
+      so.position.y=-1.9+((t*0.085+sq*0.062)%1)*3.5;
+      so.position.x=so.userData.x0+Math.sin(t*0.5+sq)*0.26;
+    }
+    var ox=dial/100;                       /* 0=還元 1=酸化 */
+    var f2=1-ox;                           /* Fe2+ の割合 */
+    var combo=function(l){
+      return COLORANT.fe2.a(l)*f2 + COLORANT.fe3.a(l)*ox;
+    };
+    var T3=applyColor(combo,0.4*10*1.5);
+    gV1.textContent=Math.round(f2*100);
+    gV2.textContent=Math.round(meanT(T3)*100);
+    gRow1.className='row'+(f2>0.7||f2<0.3?' warn':'');
+    deepMat.uniforms.uWarm.value+=((1-ox)*0.55+0.15-deepMat.uniforms.uWarm.value)*Math.min(1,dt*2.0);
+    /* 還元側は窯に泡が立つ */
+    for(var bj=0;bj<bubs.length;bj++){
+      var bb=bubs[bj];
+      bb.m.position.y+=bb.sp*dt*(0.4+f2);
+      if(bb.m.position.y>PLH*0.45) bb.m.position.y=-PLH*0.45;
+      bb.m.material.opacity=0.10+f2*0.30*(0.6+0.4*Math.sin(t*2+bb.ph));
+    }
+    if(ox<0.12) sawRed=true;
+    if(ox>0.88) sawOx=true;
+    setPin(elPinA,0,PLH*0.5+0.25,0,-26, ox<0.3
+      ? '<em>Fe²⁺（還元）</em><br>赤と赤外を吸う → 青緑'
+      : (ox>0.7?'<em>Fe³⁺（酸化）</em><br>紫のあたりを吸う → 淡い黄'
+        :'いまは混ざっている'));
+    setPin(elPinB,0,-PLH*0.5-0.2,0,34,'入れた鉄の量は<em>どちらも同じ</em>');
+    var pr3=(sawRed?0.5:0)+(sawOx?0.5:0);
+    progress=Math.max(progress,pr3);
+    setMeter(progress,pr3>=1);
+    elName.textContent=(pr3>=1)?'両 方 見 た'
+      :(sawRed?'還 元 を 見 た':(sawOx?'酸 化 を 見 た':'窯 の 空 気'));
+
+  }
+
+  /* ── 場面4：金で赤を出す ── */
+  if(k==='gold'){
+    if(heating){
+      dialGoal=Math.min(100,dialGoal+dt*12.0);
+      if(dialGoal>1.5) elHredo.classList.add('on');
+    }
+    elHnote.textContent=heating
+      ? '指をはなすと、そこで止まる'
+      : (dialGoal<0.5?'押しているあいだ、粒が育つ':'粒は小さくもどらない');
+    var rNm=2+dial*0.78;                   /* 粒径 nm */
+    var grown=Math.max(0,Math.min(1,(rNm-5)/10));
+    var T4;
+    if(rNm<6){
+      T4=applyColor(function(){ return 0.0; },1);  /* イオンのままは無色 */
+    }else{
+      T4=applyColor(goldAbs(rNm),3.2);
+    }
+    /* 育ちすぎると散乱して濁る */
+    var haze=Math.max(0,Math.min(1,(rNm-42)/34));
+    U.uHaze.value+=(haze*0.9-U.uHaze.value)*Math.min(1,dt*2.2);
+    /* 20nm は光の波長よりはるかに小さい。実物は粒として見えないので描かない */
+    goldMat.opacity=0;
+    /* かわりに横の拡大図で、粒が育つところを見せる */
+    zoomG.visible=true;
+    var zop=Math.max(0,Math.min(1,(rNm-4)/5));
+    zoomBack.material.opacity=0.92*Math.min(1,zop*0.82+0.14);
+    zoomRing.material.opacity=0.5*Math.min(1,zop*0.70+0.26);
+    zoomLead.material.opacity=0.30*Math.min(1,zop*0.80+0.16);
+    for(var zj=0;zj<zoomDots.length;zj++){
+      var zd=zoomDots[zj];
+      var zs=0.004+rNm*0.0015*zd.userData.k;
+      zd.scale.setScalar(zs);
+      zd.material.opacity=zop*0.95;
+    }
+    gV1.textContent=Math.round(rNm);
+    gV2.textContent=Math.round(meanT(T4)*100);
+    var ruby=(rNm>=18&&rNm<=37);
+    gRow1.className='row'+(ruby?' warn':'');
+    if(ruby){
+      rubyHold+=dt;
+      if(rubyHold>1.0 && !rubyFound){ rubyFound=true; sndChord(); }
+    }else{
+      rubyHold=Math.max(0,rubyHold-dt*0.7);
+    }
+    goldPeakSeen=Math.max(goldPeakSeen,rNm);
+    setPin(elPinA,0,PLH*0.5+0.25,0,-26, rNm<6
+      ? '<em>まだ無色</em><br>金はイオンのまま溶けている'
+      : (ruby?'<em>ルビー色</em><br>20〜35nm がいちばん澄む'
+        :(rNm>45?'<em>育ちすぎ</em><br>紫から褐色に沈んで濁る'
+          :'粒が育ちはじめた')));
+    setPinC(rNm>5 ? '<em>拡大図</em><br>髪の毛の太さの3000分の1ほどの範囲' : '');
+    setPin(elPinB,-PLW*0.5,-PLH*0.5,-96,30, rNm>8
+      ? 'これは<em>イオンの色ではない</em><br>粒の大きさが決める色'
+      : '');
+    progress=Math.max(progress,Math.min(1,rubyHold/1.0));
+    setMeter(progress,ruby);
+    elName.textContent=ruby?'ル ビ ー の 幅':'粒 の 大 き さ';
+
+  }
+
+  /* ── 場面5：自分で光る ── */
+  if(k==='fluoro'){
+    uvOn+=(dial/100-uvOn)*Math.min(1,dt*3.0);
+    /* ウランガラスの地の色（淡い黄緑） */
+    var uran=function(l){ return edg(l,440,20,0.85)+gpk(l,415,24,0.35); };
+    var T5=applyColor(uran,0.9);
+    U.uFluoPt.value.set(uvX*0.5+0.5, 0.5);
+    U.uFluo.value+=(uvOn*0.95-U.uFluo.value)*Math.min(1,dt*3.0);
+    deepMat.uniforms.uUV.value+=(uvOn*0.85-deepMat.uniforms.uUV.value)*Math.min(1,dt*2.2);
+    uvG.position.x=uvX*PLW*0.5;
+    uvCone.material.opacity=uvOn*0.34;
+    uvLens.material.opacity=0.18+uvOn*0.78;
+    /* 当たった場所から、緑がこちらへ出ていく */
+    uvOut.visible=true;
+    for(var ov=0;ov<outRays.length;ov++) outRays[ov].visible=true;
+    uvOut.position.x=uvX*PLW*0.5;
+    outMat.opacity=uvOn*0.30*(0.86+0.14*Math.sin(t*2.6));
+    uvOut.scale.setScalar(0.72+uvOn*0.42);
+    for(var oq=0;oq<outRays.length;oq++){
+      var orr=outRays[oq];
+      var aa=orr.userData.a+t*0.22;
+      var rr=0.30+0.16*Math.sin(t*1.7+oq);
+      orr.position.set(uvX*PLW*0.5+Math.cos(aa)*rr, Math.sin(aa)*rr*0.72, 0.78);
+      orr.lookAt(uvX*PLW*0.5+Math.cos(aa)*rr*2.6, Math.sin(aa)*rr*2.0, 2.4);
+    }
+    outRayM.opacity=uvOn*0.26;
+    gV1.textContent=Math.round(uvOn*100);
+    gV2.textContent=(uvOn<0.08?'ほ と ん ど 無 し':(uvOn<0.5?'光 り は じ め た':'は っ き り 緑'));
+    gRow2.className='row'+(uvOn>0.5?' warn':'');
+    if(uvOn>0.45) fluoSeen=Math.max(fluoSeen,Math.min(1,fluoSeen+dt*0.45));
+    setPin(elPinA,uvX*PLW*0.5+0.9,PLH*0.5-0.05,78,-74, uvOn<0.1
+      ? '<em>ふつうの光では</em>淡い黄緑'
+      : '入る光：<em>紫外線 365nm</em><br>目には見えない');
+    setPin(elPinB,uvX*PLW*0.5-0.9,-PLH*0.5+0.15,-158,66, uvOn>0.25
+      ? '出る光：<em>緑 520nm</em><br>吸った光より必ず波長が長い'
+      : '');
+    progress=Math.max(progress,fluoSeen);
+    setMeter(progress,uvOn>0.4);
+    elName.textContent=uvOn>0.45?'照 ら し て い る':'紫 外 線';
+
+  }
+}
+
+/* ════════════ 11. ループ ════════════ */
+var clock=new THREE.Clock();
+var errShown=false;
+
+function frame(){
+  var dt=Math.min(0.05,clock.getDelta());
+  var t=clock.elapsedTime;
+
+  deepMat.uniforms.uTime.value=t;
+  for(var b=0;b<beams.length;b++) beams[b].material.uniforms.uTime.value=t;
+
+  var pa=pGeo.attributes.position.array;
+  for(var i=0;i<PN;i++){
+    var s=pSeed[i];
+    pa[i*3]=s.x+Math.sin(t*s.sp+s.ph)*s.am;
+    pa[i*3+1]=s.y+Math.cos(t*s.sp*0.8+s.ph)*s.am*0.7;
+  }
+  pGeo.attributes.position.needsUpdate=true;
+
+  mx+=(tmx-mx)*0.045; my+=(tmy-my)*0.045;
+  camPos.lerp(camGoal,0.035);
+  camera.position.set(camPos.x+mx*0.70,camPos.y-my*0.5,camPos.z);
+  camera.lookAt(camTarget);
+  U.uCam.value.copy(camera.position);
+
+  if(playing){
+    work.rotation.x=Math.sin(t*0.21)*0.026;
+    work.rotation.y=plateYaw+Math.cos(t*0.16)*0.052;
+  }
+
+  stepScene(dt,t);
+
+  stage.visible=false;
+  renderer.setRenderTarget(rt);
+  renderer.clear();
+  renderer.render(scene,camera);
+  renderer.setRenderTarget(null);
+  stage.visible=true;
+  renderer.render(scene,camera);
+}
+
+function loop(){
+  requestAnimationFrame(loop);
+  try{ frame(); }
+  catch(e){ if(!errShown){ errShown=true; fail(e,'LOOP ERROR'); } }
+}
+loop();
+
+buildScale([]);
+buildPal();
+buildProg();
+setTimeout(function(){
+  document.getElementById('load').classList.add('hide');
+  elCurtain.classList.add('clear');
+  if(DEMO>0){ sceneIdx=Math.min(DEMO,SCENES.length)-1; showNarration(); }
+  else showChapterIntro();
+},900);
+
+}catch(e){ fail(e,'INIT ERROR'); }
+})();
+</script>
+</body>
+</html>
+
+</body></html>
