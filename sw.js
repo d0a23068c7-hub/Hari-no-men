@@ -1,5 +1,5 @@
 /* 玻璃の面：オフライン用。内容を更新したら VERSION を変える */
-var VERSION = 'hari-v1';
+var VERSION = 'hari-v2';
 var FILES = ['./', './index.html', './manifest.json',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
